@@ -22,6 +22,8 @@ export class Horse {
   private velocity: THREE.Vector3;
   private wanderDirection: number = 0;
   private wanderTimer: number = 0;
+  private isMounted: boolean = false;
+  private mountedRotation: number = 0;
 
   constructor(engine: Engine, config: HorseConfig) {
     this.engine = engine;
@@ -96,42 +98,139 @@ export class Horse {
     console.log(`[Horse] Created at`, config.position);
   }
 
-  update(deltaTime: number): void {
-    // Wander behavior
-    this.wanderTimer += deltaTime;
-    
-    if (this.wanderTimer > 3 + Math.random() * 4) {
-      // Change direction randomly
-      this.wanderDirection = Math.random() * Math.PI * 2;
-      this.wanderTimer = 0;
-    }
+  update(deltaTime: number, moveDirection?: THREE.Vector3, cameraRotationY?: number): void {
+    if (this.isMounted && moveDirection) {
+      // Controlled movement when mounted
+      const speed = 0.15; // Faster when mounted
+      const moveSpeed = moveDirection.length() > 0 ? speed : 0;
+      
+      if (moveSpeed > 0) {
+        // Calculate movement relative to camera direction
+        const angle = cameraRotationY || 0;
+        const forward = new THREE.Vector3(-Math.sin(angle), 0, -Math.cos(angle));
+        const right = new THREE.Vector3(Math.cos(angle), 0, -Math.sin(angle));
 
-    // Move in wander direction
-    const speed = 0.02;
-    this.position.x += Math.sin(this.wanderDirection) * speed;
-    this.position.z += Math.cos(this.wanderDirection) * speed;
+        const worldMoveDirection = new THREE.Vector3();
+        worldMoveDirection.addScaledVector(forward, moveDirection.z);
+        worldMoveDirection.addScaledVector(right, moveDirection.x);
+        worldMoveDirection.normalize();
 
-    // Keep within bounds
-    const maxDistance = 80;
-    const distanceFromOrigin = Math.sqrt(this.position.x ** 2 + this.position.z ** 2);
-    if (distanceFromOrigin > maxDistance) {
-      // Turn back towards center
-      this.wanderDirection = Math.atan2(-this.position.x, -this.position.z);
+        this.position.x += worldMoveDirection.x * moveSpeed;
+        this.position.z += worldMoveDirection.z * moveSpeed;
+        this.mountedRotation = Math.atan2(worldMoveDirection.x, worldMoveDirection.z);
+      }
+    } else {
+      // Wander behavior when not mounted
+      this.wanderTimer += deltaTime;
+      
+      if (this.wanderTimer > 3 + Math.random() * 4) {
+        // Change direction randomly
+        this.wanderDirection = Math.random() * Math.PI * 2;
+        this.wanderTimer = 0;
+      }
+
+      // Move in wander direction
+      const speed = 0.02;
+      this.position.x += Math.sin(this.wanderDirection) * speed;
+      this.position.z += Math.cos(this.wanderDirection) * speed;
+
+      // Keep within bounds
+      const maxDistance = 80;
+      const distanceFromOrigin = Math.sqrt(this.position.x ** 2 + this.position.z ** 2);
+      if (distanceFromOrigin > maxDistance) {
+        // Turn back towards center
+        this.wanderDirection = Math.atan2(-this.position.x, -this.position.z);
+      }
+      
+      this.mountedRotation = this.wanderDirection;
     }
 
     // Update mesh position (keep y at 0.3 so feet touch ground)
     this.mesh.position.set(this.position.x, 0.3, this.position.z);
-    this.mesh.rotation.y = this.wanderDirection;
+    this.mesh.rotation.y = this.mountedRotation;
 
-    // Animate legs (walking)
-    const walkSpeed = 0.15;
-    for (let i = 0; i < this.legs.length; i++) {
-      const legOffset = Math.sin(Date.now() * walkSpeed + i * Math.PI / 2) * 0.2;
-      this.legs[i].rotation.x = legOffset;
+    // Animate legs (walking) - faster when mounted and moving
+    const isMoving = this.isMounted ? (moveDirection && moveDirection.length() > 0) : true;
+    if (isMoving) {
+      const walkSpeed = this.isMounted ? 0.25 : 0.15;
+      for (let i = 0; i < this.legs.length; i++) {
+        const legOffset = Math.sin(Date.now() * walkSpeed + i * Math.PI / 2) * 0.2;
+        this.legs[i].rotation.x = legOffset;
+      }
+    } else {
+      // Reset legs when not moving
+      for (const leg of this.legs) {
+        leg.rotation.x = 0;
+      }
     }
 
     // Animate tail
     this.tail.rotation.x = Math.PI / 4 + Math.sin(Date.now() * 0.002) * 0.1;
+  }
+
+  /**
+   * Check if a position is near enough to mount the horse
+   */
+  canMount(playerPosition: THREE.Vector3, playerRadius: number): boolean {
+    const distance = this.position.distanceTo(playerPosition);
+    const mountDistance = 1.5; // Distance needed to mount
+    return distance < mountDistance + playerRadius && !this.isMounted;
+  }
+
+  /**
+   * Mount the horse
+   */
+  mount(): void {
+    this.isMounted = true;
+    console.log('[Horse] Mounted');
+  }
+
+  /**
+   * Dismount the horse
+   */
+  dismount(): void {
+    this.isMounted = false;
+    console.log('[Horse] Dismounted');
+  }
+
+  /**
+   * Get the horse's position
+   */
+  getPosition(): THREE.Vector3 {
+    return this.position.clone();
+  }
+
+  /**
+   * Get the horse's radius for collision detection
+   */
+  getRadius(): number {
+    return 0.6;
+  }
+
+  /**
+   * Get the position where the player should sit when mounted
+   */
+  getMountPosition(): THREE.Vector3 {
+    // Position on top of the horse's back
+    return new THREE.Vector3(
+      this.position.x,
+      this.position.y + 1.2, // Height on horse's back
+      this.position.z
+    );
+  }
+
+  /**
+   * Check if the horse is currently mounted
+   */
+  getIsMounted(): boolean {
+    return this.isMounted;
+  }
+
+  /**
+   * Get the horse's mesh group
+   */
+  getMesh(): THREE.Group {
+    return this.mesh;
   }
 
   dispose(): void {

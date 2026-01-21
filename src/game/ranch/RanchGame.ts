@@ -30,6 +30,9 @@ export class RanchGame implements Game {
   private chickens: Chicken[] = [];
   private livesUI: HTMLElement | null = null;
   private activeSpines: SpineData[] = [];
+  private mountPromptUI: HTMLElement | null = null;
+  private lastMountKeyState: boolean = false;
+  private lastMobileJumpState: boolean = false;
 
   constructor(engine: Engine) {
     this.engine = engine;
@@ -58,6 +61,9 @@ export class RanchGame implements Game {
 
     // Setup UI for lives
     this.setupLivesUI();
+
+    // Setup mount prompt UI
+    this.setupMountPromptUI();
 
     console.log('[RanchGame] Initialized');
   }
@@ -259,7 +265,44 @@ export class RanchGame implements Game {
     }
   }
 
+  private setupMountPromptUI(): void {
+    // Create mount prompt display
+    this.mountPromptUI = document.createElement('div');
+    this.mountPromptUI.id = 'mount-prompt-ui';
+    this.mountPromptUI.style.position = 'fixed';
+    this.mountPromptUI.style.top = '50%';
+    this.mountPromptUI.style.left = '50%';
+    this.mountPromptUI.style.transform = 'translate(-50%, -50%)';
+    this.mountPromptUI.style.color = '#fff';
+    this.mountPromptUI.style.fontSize = '20px';
+    this.mountPromptUI.style.fontWeight = 'bold';
+    this.mountPromptUI.style.textShadow = '2px 2px 4px rgba(0,0,0,0.8)';
+    this.mountPromptUI.style.zIndex = '1000';
+    this.mountPromptUI.style.display = 'none';
+    this.mountPromptUI.style.backgroundColor = 'rgba(0, 0, 0, 0.7)';
+    this.mountPromptUI.style.padding = '10px 20px';
+    this.mountPromptUI.style.borderRadius = '8px';
+    document.body.appendChild(this.mountPromptUI);
+  }
+
+  private updateMountPromptUI(nearHorse: boolean, isMounted: boolean): void {
+    if (!this.mountPromptUI) return;
+
+    if (isMounted) {
+      this.mountPromptUI.textContent = 'Presiona E para desmontar';
+      this.mountPromptUI.style.display = 'block';
+    } else if (nearHorse) {
+      this.mountPromptUI.textContent = 'Presiona E para montar el caballo';
+      this.mountPromptUI.style.display = 'block';
+    } else {
+      this.mountPromptUI.style.display = 'none';
+    }
+  }
+
   update(deltaTime: number): void {
+    // Handle mounting/dismounting
+    this.handleMounting();
+
     // Update player
     this.player.update(deltaTime);
 
@@ -336,7 +379,12 @@ export class RanchGame implements Game {
     }
 
     // Update animals
+    const mountedHorse = this.player.getMountedHorse();
     for (const horse of this.horses) {
+      if (horse === mountedHorse) {
+        // Horse is controlled by player, update is handled in player
+        continue;
+      }
       horse.update(deltaTime);
     }
 
@@ -389,6 +437,67 @@ export class RanchGame implements Game {
       document.body.removeChild(this.livesUI);
     }
 
+    if (this.mountPromptUI) {
+      document.body.removeChild(this.mountPromptUI);
+    }
+
     console.log('[RanchGame] Disposed');
+  }
+
+  private handleMounting(): void {
+    const input = this.engine.input;
+    const mobileInput = this.engine.mobileInput;
+    const isMobile = mobileInput.isMobileControlsActive();
+    
+    // Check for mount/dismount input (E key or mobile jump button)
+    let mountKeyPressed: boolean;
+    let mountKeyJustPressed: boolean;
+    
+    if (isMobile) {
+      // On mobile, use jump button for mounting
+      const currentJumpState = mobileInput.isJumpPressed();
+      mountKeyJustPressed = currentJumpState && !this.lastMobileJumpState;
+      this.lastMobileJumpState = currentJumpState;
+      mountKeyPressed = currentJumpState;
+    } else {
+      // On desktop, use E key
+      mountKeyPressed = input.isKeyPressed('KeyE');
+      mountKeyJustPressed = mountKeyPressed && !this.lastMountKeyState;
+      this.lastMountKeyState = mountKeyPressed;
+    }
+
+    const playerPos = this.player.getPosition();
+    const playerRadius = this.player.getRadius();
+    const isMounted = this.player.isMounted();
+
+    if (isMounted) {
+      // Check for dismount
+      if (mountKeyJustPressed) {
+        this.player.dismountHorse();
+        this.updateMountPromptUI(false, false);
+      } else {
+        this.updateMountPromptUI(false, true);
+      }
+    } else {
+      // Check if player is near any horse
+      let nearHorse: Horse | null = null;
+      for (const horse of this.horses) {
+        if (horse.canMount(playerPos, playerRadius)) {
+          nearHorse = horse;
+          break;
+        }
+      }
+
+      if (nearHorse) {
+        this.updateMountPromptUI(true, false);
+        // Mount the horse when E is pressed
+        if (mountKeyJustPressed) {
+          this.player.mountHorse(nearHorse);
+          this.updateMountPromptUI(false, true);
+        }
+      } else {
+        this.updateMountPromptUI(false, false);
+      }
+    }
   }
 }

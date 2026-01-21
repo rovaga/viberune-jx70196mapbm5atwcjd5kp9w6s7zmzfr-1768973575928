@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import type { Engine } from '../../engine/Engine';
+import type { Horse } from './Horse';
 
 export class CowboyPlayer {
   private engine: Engine;
@@ -23,6 +24,7 @@ export class CowboyPlayer {
   private rotation: number = 0;
   private onGround: boolean = false;
   private lives: number = 3;
+  private mountedHorse: Horse | null = null;
 
   // Player settings
   private readonly speed = 0.12;
@@ -158,9 +160,17 @@ export class CowboyPlayer {
       this.damageCooldown -= deltaTime;
     }
 
-    this.handleInput();
-    this.applyPhysics();
-    this.checkGroundCollision();
+    if (this.mountedHorse) {
+      // When mounted, control the horse
+      this.handleMountedInput();
+      this.updateMountedPosition();
+    } else {
+      // Normal player movement
+      this.handleInput();
+      this.applyPhysics();
+      this.checkGroundCollision();
+    }
+    
     this.updateMesh();
     this.updateCamera();
   }
@@ -236,6 +246,69 @@ export class CowboyPlayer {
     }
   }
 
+  private handleMountedInput(): void {
+    if (!this.mountedHorse) return;
+
+    const input = this.engine.input;
+    const mobileInput = this.engine.mobileInput;
+    const isMobile = mobileInput.isMobileControlsActive();
+
+    const moveDirection = new THREE.Vector3();
+
+    // Get movement input (keyboard or mobile joystick)
+    if (isMobile) {
+      const joystick = mobileInput.getJoystickVector();
+      moveDirection.x = joystick.x;
+      moveDirection.z = joystick.y;
+    } else {
+      if (input.isKeyPressed('KeyW')) moveDirection.z += 1;
+      if (input.isKeyPressed('KeyS')) moveDirection.z -= 1;
+      if (input.isKeyPressed('KeyA')) moveDirection.x -= 1;
+      if (input.isKeyPressed('KeyD')) moveDirection.x += 1;
+    }
+
+    // Normalize movement direction
+    if (moveDirection.length() > 0) {
+      moveDirection.normalize();
+    }
+
+    // Update horse with movement direction
+    this.mountedHorse.update(0, moveDirection, this.cameraRotationY);
+
+    // Update player rotation to match horse
+    const horsePos = this.mountedHorse.getPosition();
+    this.rotation = Math.atan2(horsePos.x - this.position.x, horsePos.z - this.position.z);
+
+    // Camera control (mouse or touch)
+    if (isMobile) {
+      const touchDelta = mobileInput.getCameraDelta();
+      this.cameraRotationY -= touchDelta.x * 0.005;
+      this.cameraRotationX -= touchDelta.y * 0.005;
+      this.cameraRotationX = Math.max(
+        -Math.PI / 3,
+        Math.min(Math.PI / 3, this.cameraRotationX)
+      );
+    } else if (input.isPointerLocked()) {
+      const mouseDelta = input.getMouseDelta();
+      this.cameraRotationY -= mouseDelta.x * 0.002;
+      this.cameraRotationX -= mouseDelta.y * 0.002;
+      this.cameraRotationX = Math.max(
+        -Math.PI / 3,
+        Math.min(Math.PI / 3, this.cameraRotationX)
+      );
+    }
+  }
+
+  private updateMountedPosition(): void {
+    if (!this.mountedHorse) return;
+    
+    // Position player on top of the horse
+    const mountPos = this.mountedHorse.getMountPosition();
+    this.position.copy(mountPos);
+    this.velocity.set(0, 0, 0);
+    this.onGround = true;
+  }
+
   private applyPhysics(): void {
     // Apply gravity
     this.velocity.y += this.gravity;
@@ -256,15 +329,22 @@ export class CowboyPlayer {
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = this.rotation;
 
-    // Animate legs when moving
-    if (Math.abs(this.velocity.x) > 0.01 || Math.abs(this.velocity.z) > 0.01) {
-      const walkSpeed = 0.1;
-      const legOffset = Math.sin(Date.now() * walkSpeed) * 0.2;
-      this.legs[0].rotation.x = legOffset;
-      this.legs[1].rotation.x = -legOffset;
+    // When mounted, player sits on horse (legs don't animate)
+    if (this.mountedHorse) {
+      // Keep legs in sitting position
+      this.legs[0].rotation.x = 0.3;
+      this.legs[1].rotation.x = 0.3;
     } else {
-      this.legs[0].rotation.x = 0;
-      this.legs[1].rotation.x = 0;
+      // Animate legs when moving
+      if (Math.abs(this.velocity.x) > 0.01 || Math.abs(this.velocity.z) > 0.01) {
+        const walkSpeed = 0.1;
+        const legOffset = Math.sin(Date.now() * walkSpeed) * 0.2;
+        this.legs[0].rotation.x = legOffset;
+        this.legs[1].rotation.x = -legOffset;
+      } else {
+        this.legs[0].rotation.x = 0;
+        this.legs[1].rotation.x = 0;
+      }
     }
   }
 
@@ -324,6 +404,51 @@ export class CowboyPlayer {
 
   getMesh(): THREE.Group {
     return this.mesh;
+  }
+
+  /**
+   * Mount a horse
+   */
+  mountHorse(horse: Horse): void {
+    if (this.mountedHorse) {
+      this.dismountHorse();
+    }
+    this.mountedHorse = horse;
+    horse.mount();
+    console.log('[CowboyPlayer] Mounted horse');
+  }
+
+  /**
+   * Dismount the current horse
+   */
+  dismountHorse(): void {
+    if (this.mountedHorse) {
+      this.mountedHorse.dismount();
+      // Position player slightly behind the horse when dismounting
+      const horsePos = this.mountedHorse.getPosition();
+      const horseRotation = this.mountedHorse.getMesh().rotation.y;
+      this.position.set(
+        horsePos.x - Math.sin(horseRotation) * 1.5,
+        this.groundY,
+        horsePos.z - Math.cos(horseRotation) * 1.5
+      );
+      this.mountedHorse = null;
+      console.log('[CowboyPlayer] Dismounted horse');
+    }
+  }
+
+  /**
+   * Check if player is currently mounted
+   */
+  isMounted(): boolean {
+    return this.mountedHorse !== null;
+  }
+
+  /**
+   * Get the currently mounted horse (if any)
+   */
+  getMountedHorse(): Horse | null {
+    return this.mountedHorse;
   }
 
   dispose(): void {
