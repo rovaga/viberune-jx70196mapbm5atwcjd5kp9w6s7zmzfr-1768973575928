@@ -270,17 +270,17 @@ export class RanchGame implements Game {
     this.mountPromptUI = document.createElement('div');
     this.mountPromptUI.id = 'mount-prompt-ui';
     this.mountPromptUI.style.position = 'fixed';
-    this.mountPromptUI.style.top = '50%';
+    this.mountPromptUI.style.bottom = '30px';
     this.mountPromptUI.style.left = '50%';
-    this.mountPromptUI.style.transform = 'translate(-50%, -50%)';
+    this.mountPromptUI.style.transform = 'translateX(-50%)';
     this.mountPromptUI.style.color = '#fff';
-    this.mountPromptUI.style.fontSize = '20px';
+    this.mountPromptUI.style.fontSize = '18px';
     this.mountPromptUI.style.fontWeight = 'bold';
     this.mountPromptUI.style.textShadow = '2px 2px 4px rgba(0,0,0,0.8)';
     this.mountPromptUI.style.zIndex = '1000';
     this.mountPromptUI.style.display = 'none';
-    this.mountPromptUI.style.backgroundColor = 'rgba(0, 0, 0, 0.7)';
-    this.mountPromptUI.style.padding = '10px 20px';
+    this.mountPromptUI.style.backgroundColor = 'rgba(0, 0, 0, 0.6)';
+    this.mountPromptUI.style.padding = '8px 16px';
     this.mountPromptUI.style.borderRadius = '8px';
     document.body.appendChild(this.mountPromptUI);
   }
