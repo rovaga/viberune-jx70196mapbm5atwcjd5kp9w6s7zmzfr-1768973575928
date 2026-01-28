@@ -338,11 +338,12 @@ export class RanchGame implements Game {
     }
 
     // Update barrel cacti
+    const playerPos = this.player.getPosition();
     for (const barrelCactus of this.barrelCacti) {
-      barrelCactus.update(deltaTime);
+      // Pass player position so barrel cacti can shoot at player
+      barrelCactus.update(deltaTime, playerPos);
 
       // Check collision with player
-      const playerPos = this.player.getPosition();
       const playerRadius = this.player.getRadius();
       if (barrelCactus.checkCollision(playerPos, playerRadius)) {
         // Player takes damage
@@ -362,6 +363,9 @@ export class RanchGame implements Game {
         }
       }
     }
+
+    // Update spine projectiles from barrel cacti
+    this.updateSpineProjectiles(deltaTime);
 
     // Update active spines (fade out over time)
     const now = Date.now();
@@ -415,6 +419,16 @@ export class RanchGame implements Game {
       (spineData.mesh.material as THREE.Material).dispose();
     }
     this.activeSpines = [];
+
+    // Clean up spine projectiles from barrel cacti
+    for (const barrelCactus of this.barrelCacti) {
+      const projectiles = barrelCactus.getActiveProjectiles();
+      for (const projectile of projectiles) {
+        this.engine.scene.remove(projectile);
+        projectile.geometry.dispose();
+        (projectile.material as THREE.Material).dispose();
+      }
+    }
     
     this.player.dispose();
     
@@ -447,6 +461,92 @@ export class RanchGame implements Game {
     }
 
     console.log('[RanchGame] Disposed');
+  }
+
+  private updateSpineProjectiles(deltaTime: number): void {
+    const playerPos = this.player.getPosition();
+    const playerRadius = this.player.getRadius();
+    const now = Date.now();
+
+    // Collect all active projectiles from barrel cacti
+    const allProjectiles: THREE.Mesh[] = [];
+    for (const barrelCactus of this.barrelCacti) {
+      allProjectiles.push(...barrelCactus.getActiveProjectiles());
+    }
+
+    // Update and check collisions for all spine projectiles
+    for (const projectileMesh of allProjectiles) {
+      if (!projectileMesh.userData.velocity || !projectileMesh.userData.startTime) {
+        continue;
+      }
+
+      const elapsed = now - projectileMesh.userData.startTime;
+      const maxLifetime = projectileMesh.userData.maxLifetime || 5000;
+
+      // Remove if lifetime exceeded
+      if (elapsed >= maxLifetime) {
+        this.engine.scene.remove(projectileMesh);
+        projectileMesh.geometry.dispose();
+        (projectileMesh.material as THREE.Material).dispose();
+        
+        // Remove from barrel cactus tracking
+        for (const barrelCactus of this.barrelCacti) {
+          barrelCactus.removeProjectile(projectileMesh);
+        }
+        continue;
+      }
+
+      // Update position
+      const velocity = projectileMesh.userData.velocity as THREE.Vector3;
+      projectileMesh.position.add(
+        velocity.clone().multiplyScalar(deltaTime * 60) // Normalize for 60fps
+      );
+
+      // Check collision with player
+      const distance = projectileMesh.position.distanceTo(playerPos);
+      if (distance < playerRadius + 0.2) {
+        // Hit player - deal damage
+        this.player.takeDamage();
+        this.updateLivesUI();
+
+        // Create visual effect (spine sticking to player)
+        const playerMesh = this.player.getMesh();
+        const spineGeometry = new THREE.CylinderGeometry(0.04, 0.04, 0.2, 4);
+        const spineMaterial = new THREE.MeshStandardMaterial({
+          color: 0xffff00, // Yellow
+          roughness: 0.8,
+          transparent: true,
+          opacity: 1.0,
+        });
+        const spine = new THREE.Mesh(spineGeometry, spineMaterial);
+        spine.position.set(
+          (Math.random() - 0.5) * 0.5,
+          Math.random() * 0.5,
+          (Math.random() - 0.5) * 0.5
+        );
+        spine.rotation.set(
+          Math.random() * Math.PI,
+          Math.random() * Math.PI,
+          Math.random() * Math.PI
+        );
+        playerMesh.add(spine);
+        this.activeSpines.push({
+          mesh: spine,
+          startTime: now,
+          fadeDuration: 3000,
+        });
+
+        // Remove projectile
+        this.engine.scene.remove(projectileMesh);
+        projectileMesh.geometry.dispose();
+        (projectileMesh.material as THREE.Material).dispose();
+        
+        // Remove from barrel cactus tracking
+        for (const barrelCactus of this.barrelCacti) {
+          barrelCactus.removeProjectile(projectileMesh);
+        }
+      }
+    }
   }
 
   private handleMounting(): void {

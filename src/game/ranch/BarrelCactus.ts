@@ -21,14 +21,19 @@ export class BarrelCactus {
   private size: number;
   private collisionRadius: number = 0.6;
   private modelLoaded: boolean = false;
+  private lastShotTime: number = 0;
+  private readonly shootInterval: number = 2000; // Shoot every 2 seconds
+  private readonly spineSpeed: number = 0.15; // Speed of spine projectiles
+  private activeProjectiles: THREE.Mesh[] = []; // Track active spine projectiles
 
   constructor(engine: Engine, config: BarrelCactusConfig) {
     this.engine = engine;
     this.position = config.position.clone();
     // Random size up to 0.5 cowboys tall (cowboy is ~1.0 units tall)
     // Minimum 0.2 to ensure visibility, maximum 0.5 as specified
-    // Reduced to 1/9 of original size (3x smaller than current)
-    this.size = config.size ?? ((0.2 + Math.random() * 0.3) / 9); // 0.022 to 0.056 (1/9 of original)
+    // Increased to 5x the current size
+    const baseSize = (0.2 + Math.random() * 0.3) / 9; // 0.022 to 0.056 (original size)
+    this.size = config.size ?? (baseSize * 5); // 5x larger: 0.11 to 0.28
 
     // Load the barrel cactus GLB model
     this.loadModel();
@@ -72,7 +77,7 @@ export class BarrelCactus {
     }
   }
 
-  update(deltaTime: number): void {
+  update(deltaTime: number, playerPosition?: THREE.Vector3): void {
     if (!this.mesh || !this.modelLoaded) {
       return;
     }
@@ -80,6 +85,85 @@ export class BarrelCactus {
     // Slight swaying animation in desert wind (less than choyas)
     const windOffset = Math.sin(Date.now() * 0.001) * 0.01;
     this.mesh.rotation.z = windOffset;
+
+    // Shoot spines at player if they're nearby
+    if (playerPosition) {
+      const now = Date.now();
+      const distanceToPlayer = this.position.distanceTo(playerPosition);
+      
+      // Only shoot if player is within range (30 units) and enough time has passed
+      if (distanceToPlayer < 30 && now - this.lastShotTime >= this.shootInterval) {
+        this.shootSpine(playerPosition);
+        this.lastShotTime = now;
+      }
+    }
+  }
+
+  /**
+   * Shoot a yellow spine projectile toward the player
+   */
+  private shootSpine(targetPosition: THREE.Vector3): THREE.Mesh | null {
+    if (!this.mesh || !this.modelLoaded) {
+      return null;
+    }
+
+    // Calculate direction to player
+    const cactusWorldPos = new THREE.Vector3(
+      this.mesh.position.x,
+      this.mesh.position.y + 0.3 * this.size,
+      this.mesh.position.z
+    );
+    const direction = new THREE.Vector3()
+      .subVectors(targetPosition, cactusWorldPos)
+      .normalize();
+
+    // Create yellow spine projectile
+    const spineGeometry = new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6);
+    const spineMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffff00, // Yellow
+      roughness: 0.8,
+      emissive: 0xffff00,
+      emissiveIntensity: 0.3,
+    });
+    const spine = new THREE.Mesh(spineGeometry, spineMaterial);
+    
+    // Position spine at cactus position
+    spine.position.copy(cactusWorldPos);
+    
+    // Orient spine toward target
+    spine.lookAt(targetPosition);
+    spine.rotateX(Math.PI / 2); // Rotate to point forward
+    
+    // Add to scene
+    this.engine.scene.add(spine);
+    
+    // Store velocity and other data in userData for tracking
+    spine.userData.velocity = direction.clone().multiplyScalar(this.spineSpeed);
+    spine.userData.startTime = Date.now();
+    spine.userData.maxLifetime = 5000; // 5 seconds max lifetime
+    spine.userData.damage = 1;
+    
+    // Track this projectile
+    this.activeProjectiles.push(spine);
+    
+    return spine;
+  }
+
+  /**
+   * Get active spine projectiles shot by this cactus
+   */
+  getActiveProjectiles(): THREE.Mesh[] {
+    return this.activeProjectiles;
+  }
+
+  /**
+   * Remove a projectile (called when it hits something or expires)
+   */
+  removeProjectile(projectile: THREE.Mesh): void {
+    const index = this.activeProjectiles.indexOf(projectile);
+    if (index > -1) {
+      this.activeProjectiles.splice(index, 1);
+    }
   }
 
   checkCollision(playerPosition: THREE.Vector3, playerRadius: number): boolean {
