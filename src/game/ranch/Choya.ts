@@ -14,6 +14,11 @@ interface ChoyaConfig {
   size?: number; // Size multiplier (1-3 cowboys tall, with base scale factor applied)
 }
 
+// Shared loader instance to reuse GLB cache
+let sharedLoader: GLTFLoader | null = null;
+let modelCache: THREE.Group | null = null;
+let loadingPromise: Promise<THREE.Group> | null = null;
+
 export class Choya {
   private engine: Engine;
   private mesh: THREE.Group | null = null;
@@ -33,7 +38,7 @@ export class Choya {
     // Size multiplier: baseScale * (1 to 3 cowboys)
     this.size = config.size ?? (baseScale * (minCowboys + Math.random() * (maxCowboys - minCowboys))); // 0.117 to 0.35 scale
 
-    // Load the cactus GLB model
+    // Load the cactus GLB model (async, non-blocking)
     this.loadModel();
   }
 
@@ -45,8 +50,30 @@ export class Choya {
         return;
       }
 
-      const loader = new GLTFLoader();
-      const gltf = await loader.loadAsync(cactusUrl);
+      // Initialize shared loader if needed
+      if (!sharedLoader) {
+        sharedLoader = new GLTFLoader();
+      }
+
+      // Use cached model if available, otherwise load it
+      let gltf: { scene: THREE.Group };
+      if (modelCache) {
+        // Use cached model
+        gltf = { scene: modelCache };
+      } else if (loadingPromise) {
+        // Wait for ongoing load
+        const cachedScene = await loadingPromise;
+        gltf = { scene: cachedScene };
+      } else {
+        // Start new load and cache it
+        loadingPromise = sharedLoader.loadAsync(cactusUrl).then((loaded) => {
+          modelCache = loaded.scene;
+          loadingPromise = null;
+          return loaded.scene;
+        });
+        const cachedScene = await loadingPromise;
+        gltf = { scene: cachedScene };
+      }
 
       // Clone the model for this instance
       this.mesh = gltf.scene.clone();

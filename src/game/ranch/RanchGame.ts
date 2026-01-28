@@ -56,11 +56,11 @@ export class RanchGame implements Game {
     // Create player (cowboy)
     this.player = new CowboyPlayer(engine);
 
-    // Create choyas (dangerous cacti)
-    this.createChoyas();
+    // Create choyas (dangerous cacti) - batched to prevent freezing
+    this.createChoyasBatched();
 
-    // Create barrel cacti (smaller cacti)
-    this.createBarrelCacti();
+    // Create barrel cacti (smaller cacti) - batched to prevent freezing
+    this.createBarrelCactiBatched();
 
     // Create animals
     this.createAnimals();
@@ -165,6 +165,50 @@ export class RanchGame implements Game {
     }
   }
 
+  private createChoyasBatched(): void {
+    // Create choyas in batches to prevent freezing
+    const choyaPositions = [
+      { x: 10, z: 5 },
+      { x: -8, z: 12 },
+      { x: 15, z: -10 },
+      { x: -12, z: -8 },
+      { x: 20, z: 15 },
+      { x: -15, z: 20 },
+      { x: 8, z: -15 },
+      { x: -20, z: -12 },
+      { x: 25, z: 8 },
+      { x: -25, z: 5 },
+      { x: 12, z: 25 },
+      { x: -8, z: -25 },
+      { x: 18, z: -20 },
+      { x: -18, z: 18 },
+      { x: 30, z: -15 },
+    ];
+
+    const batchSize = 5;
+    let index = 0;
+
+    const createBatch = () => {
+      const endIndex = Math.min(index + batchSize, choyaPositions.length);
+      for (let i = index; i < endIndex; i++) {
+        const pos = choyaPositions[i];
+        const choya = new Choya(this.engine, {
+          position: new THREE.Vector3(pos.x, 0, pos.z),
+        });
+        this.choyas.push(choya);
+      }
+      index = endIndex;
+
+      if (index < choyaPositions.length) {
+        // Schedule next batch with a small delay to prevent blocking
+        setTimeout(createBatch, 10);
+      }
+    };
+
+    // Start first batch
+    createBatch();
+  }
+
   private createBarrelCacti(): void {
     // Create barrel cacti scattered around the desert (more numerous, smaller)
     const barrelCactusPositions = [
@@ -196,6 +240,55 @@ export class RanchGame implements Game {
       });
       this.barrelCacti.push(barrelCactus);
     }
+  }
+
+  private createBarrelCactiBatched(): void {
+    // Create barrel cacti in batches to prevent freezing
+    const barrelCactusPositions = [
+      { x: 5, z: 3 },
+      { x: -5, z: 7 },
+      { x: 7, z: -5 },
+      { x: -7, z: -6 },
+      { x: 12, z: 8 },
+      { x: -12, z: 10 },
+      { x: 9, z: -12 },
+      { x: -9, z: -14 },
+      { x: 16, z: 4 },
+      { x: -16, z: 6 },
+      { x: 11, z: 18 },
+      { x: -11, z: -18 },
+      { x: 22, z: -8 },
+      { x: -22, z: 12 },
+      { x: 14, z: 22 },
+      { x: -14, z: -22 },
+      { x: 28, z: 10 },
+      { x: -28, z: -10 },
+      { x: 6, z: 14 },
+      { x: -6, z: -16 },
+    ];
+
+    const batchSize = 5;
+    let index = 0;
+
+    const createBatch = () => {
+      const endIndex = Math.min(index + batchSize, barrelCactusPositions.length);
+      for (let i = index; i < endIndex; i++) {
+        const pos = barrelCactusPositions[i];
+        const barrelCactus = new BarrelCactus(this.engine, {
+          position: new THREE.Vector3(pos.x, 0, pos.z),
+        });
+        this.barrelCacti.push(barrelCactus);
+      }
+      index = endIndex;
+
+      if (index < barrelCactusPositions.length) {
+        // Schedule next batch with a small delay to prevent blocking
+        setTimeout(createBatch, 10);
+      }
+    };
+
+    // Start first batch
+    createBatch();
   }
 
   private createAnimals(): void {

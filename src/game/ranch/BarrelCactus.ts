@@ -14,6 +14,11 @@ interface BarrelCactusConfig {
   size?: number; // Size multiplier (max 0.5 cowboys tall)
 }
 
+// Shared loader instance to reuse GLB cache
+let sharedLoader: GLTFLoader | null = null;
+let modelCache: THREE.Group | null = null;
+let loadingPromise: Promise<THREE.Group> | null = null;
+
 export class BarrelCactus {
   private engine: Engine;
   private mesh: THREE.Group | null = null;
@@ -34,7 +39,7 @@ export class BarrelCactus {
     const baseSize = (0.2 + Math.random() * 0.3) / 9; // Original size
     this.size = config.size ?? (baseSize * 5); // 5x larger: 0.11 to 0.28
 
-    // Load the barrel cactus GLB model
+    // Load the barrel cactus GLB model (async, non-blocking)
     this.loadModel();
   }
 
@@ -46,8 +51,30 @@ export class BarrelCactus {
         return;
       }
 
-      const loader = new GLTFLoader();
-      const gltf = await loader.loadAsync(cactusUrl);
+      // Initialize shared loader if needed
+      if (!sharedLoader) {
+        sharedLoader = new GLTFLoader();
+      }
+
+      // Use cached model if available, otherwise load it
+      let gltf: { scene: THREE.Group };
+      if (modelCache) {
+        // Use cached model
+        gltf = { scene: modelCache };
+      } else if (loadingPromise) {
+        // Wait for ongoing load
+        const cachedScene = await loadingPromise;
+        gltf = { scene: cachedScene };
+      } else {
+        // Start new load and cache it
+        loadingPromise = sharedLoader.loadAsync(cactusUrl).then((loaded) => {
+          modelCache = loaded.scene;
+          loadingPromise = null;
+          return loaded.scene;
+        });
+        const cachedScene = await loadingPromise;
+        gltf = { scene: cachedScene };
+      }
 
       // Clone the model for this instance
       this.mesh = gltf.scene.clone();
