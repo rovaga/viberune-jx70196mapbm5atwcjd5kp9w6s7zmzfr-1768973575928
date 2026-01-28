@@ -315,24 +315,45 @@ export class RanchGame implements Game {
     for (const choya of this.choyas) {
       choya.update(deltaTime);
 
-      // Check collision with player
-      const playerPos = this.player.getPosition();
-      const playerRadius = this.player.getRadius();
-      if (choya.checkCollision(playerPos, playerRadius)) {
-        // Player takes damage
-        this.player.takeDamage();
-        this.updateLivesUI();
-        
-        // Create visual effect (spines sticking to player)
-        const playerMesh = this.player.getMesh();
-        const spines = choya.createSpineEffect(playerPos, playerMesh);
-        const now = Date.now();
-        for (const spine of spines) {
-          this.activeSpines.push({
-            mesh: spine,
-            startTime: now,
-            fadeDuration: 3000, // 3 seconds
-          });
+      // Check collision with player or horse (if mounted)
+      const isMounted = this.player.isMounted();
+      const mountedHorse = this.player.getMountedHorse();
+      
+      let collisionPos: THREE.Vector3;
+      let collisionRadius: number;
+      
+      if (isMounted && mountedHorse) {
+        // Check collision with horse when mounted
+        collisionPos = mountedHorse.getPosition();
+        collisionRadius = mountedHorse.getRadius();
+      } else {
+        // Check collision with player when not mounted
+        collisionPos = this.player.getPosition();
+        collisionRadius = this.player.getRadius();
+      }
+      
+      if (choya.checkCollision(collisionPos, collisionRadius)) {
+        if (isMounted && mountedHorse) {
+          // Horse touched cactus - neigh and dismount
+          mountedHorse.neigh();
+          this.player.dismountHorse();
+          this.updateMountPromptUI(false, false);
+        } else {
+          // Player takes damage
+          this.player.takeDamage();
+          this.updateLivesUI();
+          
+          // Create visual effect (spines sticking to player)
+          const playerMesh = this.player.getMesh();
+          const spines = choya.createSpineEffect(collisionPos, playerMesh);
+          const now = Date.now();
+          for (const spine of spines) {
+            this.activeSpines.push({
+              mesh: spine,
+              startTime: now,
+              fadeDuration: 3000, // 3 seconds
+            });
+          }
         }
       }
     }
@@ -341,24 +362,45 @@ export class RanchGame implements Game {
     for (const barrelCactus of this.barrelCacti) {
       barrelCactus.update(deltaTime);
 
-      // Check collision with player
-      const playerPos = this.player.getPosition();
-      const playerRadius = this.player.getRadius();
-      if (barrelCactus.checkCollision(playerPos, playerRadius)) {
-        // Player takes damage
-        this.player.takeDamage();
-        this.updateLivesUI();
-        
-        // Create visual effect (spines sticking to player)
-        const playerMesh = this.player.getMesh();
-        const spines = barrelCactus.createSpineEffect(playerPos, playerMesh);
-        const now = Date.now();
-        for (const spine of spines) {
-          this.activeSpines.push({
-            mesh: spine,
-            startTime: now,
-            fadeDuration: 3000, // 3 seconds
-          });
+      // Check collision with player or horse (if mounted)
+      const isMounted = this.player.isMounted();
+      const mountedHorse = this.player.getMountedHorse();
+      
+      let collisionPos: THREE.Vector3;
+      let collisionRadius: number;
+      
+      if (isMounted && mountedHorse) {
+        // Check collision with horse when mounted
+        collisionPos = mountedHorse.getPosition();
+        collisionRadius = mountedHorse.getRadius();
+      } else {
+        // Check collision with player when not mounted
+        collisionPos = this.player.getPosition();
+        collisionRadius = this.player.getRadius();
+      }
+      
+      if (barrelCactus.checkCollision(collisionPos, collisionRadius)) {
+        if (isMounted && mountedHorse) {
+          // Horse touched cactus - neigh and dismount
+          mountedHorse.neigh();
+          this.player.dismountHorse();
+          this.updateMountPromptUI(false, false);
+        } else {
+          // Player takes damage
+          this.player.takeDamage();
+          this.updateLivesUI();
+          
+          // Create visual effect (spines sticking to player)
+          const playerMesh = this.player.getMesh();
+          const spines = barrelCactus.createSpineEffect(collisionPos, playerMesh);
+          const now = Date.now();
+          for (const spine of spines) {
+            this.activeSpines.push({
+              mesh: spine,
+              startTime: now,
+              fadeDuration: 3000, // 3 seconds
+            });
+          }
         }
       }
     }

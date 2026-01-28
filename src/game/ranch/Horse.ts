@@ -101,7 +101,7 @@ export class Horse {
   update(deltaTime: number, moveDirection?: THREE.Vector3, cameraRotationY?: number): void {
     if (this.isMounted && moveDirection) {
       // Controlled movement when mounted
-      const speed = 0.15; // Faster when mounted
+      const speed = 0.75; // 5x faster when mounted (0.15 * 5)
       const moveSpeed = moveDirection.length() > 0 ? speed : 0;
       
       if (moveSpeed > 0) {
@@ -191,6 +191,21 @@ export class Horse {
   dismount(): void {
     this.isMounted = false;
     console.log('[Horse] Dismounted');
+  }
+
+  /**
+   * Make the horse neigh (relinchar)
+   */
+  neigh(): void {
+    console.log('[Horse] 🐴 ¡Relincho!');
+    // Visual feedback: slight head movement
+    if (this.head) {
+      const originalRotation = this.head.rotation.z;
+      this.head.rotation.z = Math.PI / 6;
+      setTimeout(() => {
+        this.head.rotation.z = originalRotation;
+      }, 200);
+    }
   }
 
   /**
