@@ -204,7 +204,7 @@ export class RanchGame implements Game {
       this.horses.push(horse);
     }
 
-    // Create cows
+    // Create cows (half female, half male)
     const cowPositions = [
       { x: -10, z: 5 },
       { x: 8, z: -8 },
@@ -212,9 +212,14 @@ export class RanchGame implements Game {
       { x: 15, z: 12 },
     ];
 
-    for (const pos of cowPositions) {
+    // Ensure half are female and half are male
+    const isFemaleArray = [true, true, false, false]; // First half female, second half male
+    
+    for (let i = 0; i < cowPositions.length; i++) {
+      const pos = cowPositions[i];
       const cow = new Cow(this.engine, {
         position: new THREE.Vector3(pos.x, 0, pos.z),
+        isFemale: isFemaleArray[i],
       });
       this.cows.push(cow);
     }

@@ -107,7 +107,7 @@ export class BarrelCactus {
     for (let i = 0; i < spineCount; i++) {
       const spineGeometry = new THREE.CylinderGeometry(0.03, 0.03, 0.16, 4); // Double size
       const spineMaterial = new THREE.MeshStandardMaterial({
-        color: 0x2d5016,
+        color: 0xffff00, // Yellow spines
         roughness: 0.8,
         transparent: true,
         opacity: 1.0,

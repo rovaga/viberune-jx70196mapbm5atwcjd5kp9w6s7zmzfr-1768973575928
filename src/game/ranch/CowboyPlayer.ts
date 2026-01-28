@@ -188,10 +188,16 @@ export class CowboyPlayer {
       moveDirection.x = joystick.x;
       moveDirection.z = joystick.y;
     } else {
+      // WASD keys
       if (input.isKeyPressed('KeyW')) moveDirection.z += 1;
       if (input.isKeyPressed('KeyS')) moveDirection.z -= 1;
       if (input.isKeyPressed('KeyA')) moveDirection.x -= 1;
       if (input.isKeyPressed('KeyD')) moveDirection.x += 1;
+      // Arrow keys
+      if (input.isKeyPressed('ArrowUp')) moveDirection.z += 1;
+      if (input.isKeyPressed('ArrowDown')) moveDirection.z -= 1;
+      if (input.isKeyPressed('ArrowLeft')) moveDirection.x -= 1;
+      if (input.isKeyPressed('ArrowRight')) moveDirection.x += 1;
     }
 
     // Apply movement
@@ -261,10 +267,16 @@ export class CowboyPlayer {
       moveDirection.x = joystick.x;
       moveDirection.z = joystick.y;
     } else {
+      // WASD keys
       if (input.isKeyPressed('KeyW')) moveDirection.z += 1;
       if (input.isKeyPressed('KeyS')) moveDirection.z -= 1;
       if (input.isKeyPressed('KeyA')) moveDirection.x -= 1;
       if (input.isKeyPressed('KeyD')) moveDirection.x += 1;
+      // Arrow keys
+      if (input.isKeyPressed('ArrowUp')) moveDirection.z += 1;
+      if (input.isKeyPressed('ArrowDown')) moveDirection.z -= 1;
+      if (input.isKeyPressed('ArrowLeft')) moveDirection.x -= 1;
+      if (input.isKeyPressed('ArrowRight')) moveDirection.x += 1;
     }
 
     // Normalize movement direction

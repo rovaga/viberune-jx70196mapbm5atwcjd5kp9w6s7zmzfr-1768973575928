@@ -9,6 +9,7 @@ import type { Engine } from '../../engine/Engine';
 
 interface CowConfig {
   position: THREE.Vector3;
+  isFemale?: boolean; // Optional: specify gender, otherwise random
 }
 
 export class Cow {
@@ -18,6 +19,9 @@ export class Cow {
   private head: THREE.Mesh;
   private legs: THREE.Mesh[] = [];
   private tail: THREE.Mesh;
+  private udders: THREE.Mesh[] = []; // For female cows
+  private horns: THREE.Mesh[] = []; // For male cows
+  private isFemale: boolean;
   private position: THREE.Vector3;
   private wanderDirection: number = 0;
   private wanderTimer: number = 0;
@@ -26,6 +30,7 @@ export class Cow {
     this.engine = engine;
     this.position = config.position.clone();
     this.wanderDirection = Math.random() * Math.PI * 2;
+    this.isFemale = config.isFemale ?? Math.random() < 0.5; // Default to random if not specified
 
     // Create cow group
     this.mesh = new THREE.Group();
@@ -110,7 +115,56 @@ export class Cow {
     this.tail.castShadow = true;
     this.mesh.add(this.tail);
 
-    console.log(`[Cow] Created at`, config.position);
+    // Add gender-specific features
+    if (this.isFemale) {
+      // Add udders for female cows
+      const udderGeometry = new THREE.SphereGeometry(0.12, 8, 8);
+      const udderMaterial = new THREE.MeshStandardMaterial({
+        color: 0xffc0cb, // Pink udders
+        roughness: 0.8,
+      });
+      
+      // Create 4 udders (typical cow has 4 teats)
+      const udderPositions = [
+        { x: -0.15, z: -0.3 },
+        { x: 0.15, z: -0.3 },
+        { x: -0.15, z: -0.45 },
+        { x: 0.15, z: -0.45 },
+      ];
+      
+      for (const pos of udderPositions) {
+        const udder = new THREE.Mesh(udderGeometry, udderMaterial);
+        udder.position.set(pos.x, 0.2, pos.z);
+        udder.scale.set(1, 0.8, 1);
+        udder.castShadow = true;
+        this.mesh.add(udder);
+        this.udders.push(udder);
+      }
+    } else {
+      // Add horns for male cows
+      const hornGeometry = new THREE.ConeGeometry(0.08, 0.3, 8);
+      const hornMaterial = new THREE.MeshStandardMaterial({
+        color: 0x8b4513, // Brown horns
+        roughness: 0.8,
+      });
+      
+      // Create 2 horns on the head
+      const leftHorn = new THREE.Mesh(hornGeometry, hornMaterial);
+      leftHorn.position.set(-0.2, 1.0, 0.5);
+      leftHorn.rotation.z = -Math.PI / 6;
+      leftHorn.castShadow = true;
+      this.mesh.add(leftHorn);
+      this.horns.push(leftHorn);
+      
+      const rightHorn = new THREE.Mesh(hornGeometry, hornMaterial);
+      rightHorn.position.set(0.2, 1.0, 0.5);
+      rightHorn.rotation.z = Math.PI / 6;
+      rightHorn.castShadow = true;
+      this.mesh.add(rightHorn);
+      this.horns.push(rightHorn);
+    }
+
+    console.log(`[Cow] Created at`, config.position, `gender: ${this.isFemale ? 'female' : 'male'}`);
   }
 
   update(deltaTime: number): void {
@@ -165,6 +219,17 @@ export class Cow {
     
     this.tail.geometry.dispose();
     (this.tail.material as THREE.Material).dispose();
+    
+    // Dispose gender-specific features
+    for (const udder of this.udders) {
+      udder.geometry.dispose();
+      (udder.material as THREE.Material).dispose();
+    }
+    
+    for (const horn of this.horns) {
+      horn.geometry.dispose();
+      (horn.material as THREE.Material).dispose();
+    }
     
     console.log('[Cow] Disposed');
   }
