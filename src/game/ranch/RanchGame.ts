@@ -33,6 +33,7 @@ export class RanchGame implements Game {
   private mountPromptUI: HTMLElement | null = null;
   private lastMountKeyState: boolean = false;
   private lastMobileJumpState: boolean = false;
+  private audioContext: AudioContext | null = null;
 
   constructor(engine: Engine) {
     this.engine = engine;
@@ -64,6 +65,13 @@ export class RanchGame implements Game {
 
     // Setup mount prompt UI
     this.setupMountPromptUI();
+
+    // Initialize audio context for sound effects
+    try {
+      this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    } catch (error) {
+      console.warn('[RanchGame] Web Audio API not supported');
+    }
 
     console.log('[RanchGame] Initialized');
   }
@@ -363,6 +371,42 @@ export class RanchGame implements Game {
       }
     }
 
+    // Check collision between mounted horse and cacti
+    let mountedHorse = this.player.getMountedHorse();
+    if (mountedHorse) {
+      const horsePos = mountedHorse.getPosition();
+      const horseRadius = mountedHorse.getRadius();
+
+      // Check collision with choyas
+      for (const choya of this.choyas) {
+        if (choya.checkCollision(horsePos, horseRadius)) {
+          // Horse neighs and player falls off
+          this.playNeighSound();
+          this.player.dismountHorse();
+          this.updateMountPromptUI(false, false);
+          console.log('[RanchGame] Horse touched choya, player dismounted');
+          mountedHorse = null; // Mark as dismounted
+          break; // Only dismount once per frame
+        }
+      }
+
+      // Check collision with barrel cacti (only if still mounted)
+      if (mountedHorse) {
+        const horsePos2 = mountedHorse.getPosition();
+        const horseRadius2 = mountedHorse.getRadius();
+        for (const barrelCactus of this.barrelCacti) {
+          if (barrelCactus.checkCollision(horsePos2, horseRadius2)) {
+            // Horse neighs and player falls off
+            this.playNeighSound();
+            this.player.dismountHorse();
+            this.updateMountPromptUI(false, false);
+            console.log('[RanchGame] Horse touched barrel cactus, player dismounted');
+            break; // Only dismount once per frame
+          }
+        }
+      }
+    }
+
     // Update active spines (fade out over time)
     const now = Date.now();
     const playerMesh = this.player.getMesh();
@@ -447,6 +491,55 @@ export class RanchGame implements Game {
     }
 
     console.log('[RanchGame] Disposed');
+  }
+
+  /**
+   * Play a neigh sound effect when horse touches cactus
+   */
+  private playNeighSound(): void {
+    if (!this.audioContext) return;
+
+    try {
+      // Resume audio context if suspended (required by some browsers)
+      if (this.audioContext.state === 'suspended') {
+        this.audioContext.resume();
+      }
+
+      // Create a simple neigh sound using oscillators
+      const oscillator1 = this.audioContext.createOscillator();
+      const oscillator2 = this.audioContext.createOscillator();
+      const gainNode = this.audioContext.createGain();
+
+      // Connect oscillators to gain node
+      oscillator1.connect(gainNode);
+      oscillator2.connect(gainNode);
+      gainNode.connect(this.audioContext.destination);
+
+      // Configure oscillators for a neigh-like sound
+      oscillator1.type = 'sawtooth';
+      oscillator1.frequency.setValueAtTime(200, this.audioContext.currentTime);
+      oscillator1.frequency.exponentialRampToValueAtTime(400, this.audioContext.currentTime + 0.1);
+      oscillator1.frequency.exponentialRampToValueAtTime(300, this.audioContext.currentTime + 0.3);
+
+      oscillator2.type = 'sawtooth';
+      oscillator2.frequency.setValueAtTime(150, this.audioContext.currentTime);
+      oscillator2.frequency.exponentialRampToValueAtTime(350, this.audioContext.currentTime + 0.1);
+      oscillator2.frequency.exponentialRampToValueAtTime(250, this.audioContext.currentTime + 0.3);
+
+      // Envelope for the sound
+      gainNode.gain.setValueAtTime(0, this.audioContext.currentTime);
+      gainNode.gain.linearRampToValueAtTime(0.3, this.audioContext.currentTime + 0.05);
+      gainNode.gain.exponentialRampToValueAtTime(0.1, this.audioContext.currentTime + 0.2);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.4);
+
+      // Start and stop oscillators
+      oscillator1.start(this.audioContext.currentTime);
+      oscillator2.start(this.audioContext.currentTime);
+      oscillator1.stop(this.audioContext.currentTime + 0.4);
+      oscillator2.stop(this.audioContext.currentTime + 0.4);
+    } catch (error) {
+      console.warn('[RanchGame] Failed to play neigh sound:', error);
+    }
   }
 
   private handleMounting(): void {

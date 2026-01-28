@@ -101,7 +101,7 @@ export class Horse {
   update(deltaTime: number, moveDirection?: THREE.Vector3, cameraRotationY?: number): void {
     if (this.isMounted && moveDirection) {
       // Controlled movement when mounted
-      const speed = 0.15; // Faster when mounted
+      const speed = 0.75; // 5x speed when mounted (0.15 * 5)
       const moveSpeed = moveDirection.length() > 0 ? speed : 0;
       
       if (moveSpeed > 0) {
