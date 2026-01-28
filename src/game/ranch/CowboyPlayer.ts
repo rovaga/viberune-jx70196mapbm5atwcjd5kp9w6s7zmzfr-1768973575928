@@ -42,6 +42,13 @@ export class CowboyPlayer {
   private damageCooldown: number = 0;
   private readonly damageCooldownTime = 1.0; // 1 second cooldown
 
+  // Falling animation state (when thrown from horse)
+  private isFalling: boolean = false;
+  private fallStartTime: number = 0;
+  private fallStartPosition: THREE.Vector3 = new THREE.Vector3();
+  private fallStartRotation: number = 0;
+  private readonly fallDuration: number = 0.7; // 0.7 seconds for fall (starts at 0.3s, total 1s)
+
   constructor(engine: Engine) {
     this.engine = engine;
     this.position = new THREE.Vector3(0, this.groundY, 0);
@@ -160,11 +167,32 @@ export class CowboyPlayer {
       this.damageCooldown -= deltaTime;
     }
 
-    if (this.mountedHorse) {
+    // Handle falling animation (when thrown from horse)
+    if (this.isFalling) {
+      const currentTime = Date.now();
+      const elapsed = (currentTime - this.fallStartTime) / 1000; // Convert to seconds
+      
+      if (elapsed >= this.fallDuration) {
+        // Animation complete, reset to normal
+        this.isFalling = false;
+        this.position.y = this.groundY;
+        this.velocity.set(0, 0, 0);
+        this.onGround = true;
+        // Reset rotation and leg positions
+        this.mesh.rotation.z = 0;
+        this.legs[0].rotation.x = 0;
+        this.legs[1].rotation.x = 0;
+      } else {
+        // Animate falling and bouncing
+        this.updateFallingAnimation(elapsed / this.fallDuration);
+      }
+    }
+
+    if (this.mountedHorse && !this.isFalling) {
       // When mounted, control the horse
       this.handleMountedInput();
       this.updateMountedPosition();
-    } else {
+    } else if (!this.isFalling) {
       // Normal player movement
       this.handleInput();
       this.applyPhysics();
@@ -341,6 +369,11 @@ export class CowboyPlayer {
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = this.rotation;
 
+    // Skip leg animation during falling (it's handled by falling animation)
+    if (this.isFalling) {
+      return;
+    }
+
     // When mounted, player sits on horse (legs don't animate)
     if (this.mountedHorse) {
       // Keep legs in sitting position
@@ -447,6 +480,71 @@ export class CowboyPlayer {
       this.mountedHorse = null;
       console.log('[CowboyPlayer] Dismounted horse');
     }
+  }
+
+  /**
+   * Start falling animation (when thrown from horse by cactus)
+   */
+  startFalling(horsePosition: THREE.Vector3, horseRotation: number): void {
+    if (this.isFalling) return; // Already falling
+    
+    this.isFalling = true;
+    this.fallStartTime = Date.now();
+    this.fallStartPosition.copy(horsePosition);
+    this.fallStartRotation = horseRotation;
+    
+    // Start from horse mount position
+    const mountPos = new THREE.Vector3(
+      horsePosition.x,
+      horsePosition.y + 1.15, // Height on saddle
+      horsePosition.z
+    );
+    this.position.copy(mountPos);
+    this.velocity.set(0, 0, 0);
+    this.onGround = false;
+    
+    console.log('[CowboyPlayer] Starting fall animation');
+  }
+
+  /**
+   * Update the falling animation based on progress (0 to 1)
+   */
+  private updateFallingAnimation(progress: number): void {
+    // Calculate fall trajectory with bounce
+    // First half: fall down
+    // Second half: bounce up and settle
+    
+    const startY = this.fallStartPosition.y + 1.15; // Mount height
+    const groundY = this.groundY;
+    const fallDistance = startY - groundY;
+    
+    let currentY: number;
+    
+    if (progress < 0.6) {
+      // Falling phase (0 to 0.6 of animation)
+      const fallProgress = progress / 0.6;
+      // Ease in for gravity acceleration
+      const easedFall = fallProgress * fallProgress;
+      currentY = startY - easedFall * fallDistance;
+    } else {
+      // Bouncing phase (0.6 to 1.0 of animation)
+      const bounceProgress = (progress - 0.6) / 0.4;
+      // Bounce up and settle
+      const bounceHeight = Math.sin(bounceProgress * Math.PI) * 0.3; // Bounce up 0.3 units
+      currentY = groundY + bounceHeight;
+    }
+    
+    // Update position
+    this.position.y = currentY;
+    
+    // Add slight rotation during fall (tumbling)
+    const tumbleRotation = progress * Math.PI * 0.5; // Rotate 90 degrees during fall
+    this.mesh.rotation.z = tumbleRotation;
+    
+    // Update leg positions during fall (spread out)
+    const legSpread = Math.sin(progress * Math.PI) * 0.4;
+    this.legs[0].rotation.x = legSpread;
+    this.legs[1].rotation.x = -legSpread;
   }
 
   /**

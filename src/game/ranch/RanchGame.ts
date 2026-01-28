@@ -334,10 +334,19 @@ export class RanchGame implements Game {
       
       if (choya.checkCollision(collisionPos, collisionRadius)) {
         if (isMounted && mountedHorse) {
-          // Horse touched cactus - neigh and dismount
-          mountedHorse.neigh();
-          this.player.dismountHorse();
-          this.updateMountPromptUI(false, false);
+          // Horse touched cactus - start rearing animation, then dismount and fall
+          // Capture horse position and rotation at collision moment
+          const horsePos = mountedHorse.getPosition().clone();
+          const horseRotation = mountedHorse.getMesh().rotation.y;
+          
+          mountedHorse.neigh(); // This starts the rearing animation
+          
+          // Wait 0.3 seconds before dismounting (during rearing)
+          setTimeout(() => {
+            this.player.dismountHorse();
+            this.player.startFalling(horsePos, horseRotation);
+            this.updateMountPromptUI(false, false);
+          }, 300); // 300ms = 0.3 seconds
         } else {
           // Player takes damage
           this.player.takeDamage();
@@ -381,10 +390,19 @@ export class RanchGame implements Game {
       
       if (barrelCactus.checkCollision(collisionPos, collisionRadius)) {
         if (isMounted && mountedHorse) {
-          // Horse touched cactus - neigh and dismount
-          mountedHorse.neigh();
-          this.player.dismountHorse();
-          this.updateMountPromptUI(false, false);
+          // Horse touched cactus - start rearing animation, then dismount and fall
+          // Capture horse position and rotation at collision moment
+          const horsePos = mountedHorse.getPosition().clone();
+          const horseRotation = mountedHorse.getMesh().rotation.y;
+          
+          mountedHorse.neigh(); // This starts the rearing animation
+          
+          // Wait 0.3 seconds before dismounting (during rearing)
+          setTimeout(() => {
+            this.player.dismountHorse();
+            this.player.startFalling(horsePos, horseRotation);
+            this.updateMountPromptUI(false, false);
+          }, 300); // 300ms = 0.3 seconds
         } else {
           // Player takes damage
           this.player.takeDamage();

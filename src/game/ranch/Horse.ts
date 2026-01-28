@@ -30,6 +30,11 @@ export class Horse {
   private wanderTimer: number = 0;
   private isMounted: boolean = false;
   private mountedRotation: number = 0;
+  
+  // Rearing animation state
+  private isRearing: boolean = false;
+  private rearingStartTime: number = 0;
+  private readonly rearingDuration: number = 0.3; // 0.3 seconds for rearing
 
   constructor(engine: Engine, config: HorseConfig) {
     this.engine = engine;
@@ -350,7 +355,8 @@ export class Horse {
   }
 
   update(deltaTime: number, moveDirection?: THREE.Vector3, cameraRotationY?: number): void {
-    if (this.isMounted && moveDirection) {
+    // Don't process movement during rearing animation
+    if (this.isMounted && moveDirection && !this.isRearing) {
       // Controlled movement when mounted
       const speed = 0.75; // 5x faster when mounted (0.15 * 5)
       const moveSpeed = moveDirection.length() > 0 ? speed : 0;
@@ -370,7 +376,7 @@ export class Horse {
         this.position.z += worldMoveDirection.z * moveSpeed;
         this.mountedRotation = Math.atan2(worldMoveDirection.x, worldMoveDirection.z);
       }
-    } else {
+    } else if (!this.isRearing) {
       // Wander behavior when not mounted
       this.wanderTimer += deltaTime;
       
@@ -396,22 +402,41 @@ export class Horse {
       this.mountedRotation = this.wanderDirection;
     }
 
-    // Update mesh position (keep y at 0.3 so feet touch ground)
-    this.mesh.position.set(this.position.x, 0.3, this.position.z);
+    // Handle rearing animation
+    if (this.isRearing) {
+      const currentTime = Date.now();
+      const elapsed = (currentTime - this.rearingStartTime) / 1000; // Convert to seconds
+      
+      if (elapsed >= this.rearingDuration) {
+        // Animation complete, reset to normal
+        this.isRearing = false;
+        this.resetRearingPose();
+      } else {
+        // Animate rearing pose
+        this.updateRearingPose(elapsed / this.rearingDuration);
+      }
+    }
+
+    // Update mesh position (keep y at 0.3 so feet touch ground, but lift during rearing)
+    const baseY = 0.3;
+    const rearingLift = this.isRearing ? Math.sin((Date.now() - this.rearingStartTime) / 1000 / this.rearingDuration * Math.PI) * 0.2 : 0;
+    this.mesh.position.set(this.position.x, baseY + rearingLift, this.position.z);
     this.mesh.rotation.y = this.mountedRotation;
 
-    // Animate legs (walking) - faster when mounted and moving
-    const isMoving = this.isMounted ? (moveDirection && moveDirection.length() > 0) : true;
-    if (isMoving) {
-      const walkSpeed = this.isMounted ? 0.25 : 0.15;
-      for (let i = 0; i < this.legs.length; i++) {
-        const legOffset = Math.sin(Date.now() * walkSpeed + i * Math.PI / 2) * 0.2;
-        this.legs[i].rotation.x = legOffset;
-      }
-    } else {
-      // Reset legs when not moving
-      for (const leg of this.legs) {
-        leg.rotation.x = 0;
+    // Animate legs (walking) - skip during rearing
+    if (!this.isRearing) {
+      const isMoving = this.isMounted ? (moveDirection && moveDirection.length() > 0) : true;
+      if (isMoving) {
+        const walkSpeed = this.isMounted ? 0.25 : 0.15;
+        for (let i = 0; i < this.legs.length; i++) {
+          const legOffset = Math.sin(Date.now() * walkSpeed + i * Math.PI / 2) * 0.2;
+          this.legs[i].rotation.x = legOffset;
+        }
+      } else {
+        // Reset legs when not moving
+        for (const leg of this.legs) {
+          leg.rotation.x = 0;
+        }
       }
     }
 
@@ -449,18 +474,74 @@ export class Horse {
   }
 
   /**
-   * Make the horse neigh (relinchar)
+   * Make the horse neigh (relinchar) and rear up
    */
   neigh(): void {
     console.log('[Horse] 🐴 ¡Relincho!');
-    // Visual feedback: slight head movement
-    if (this.head) {
-      const originalRotation = this.head.rotation.z;
-      this.head.rotation.z = Math.PI / 6;
-      setTimeout(() => {
-        this.head.rotation.z = originalRotation;
-      }, 200);
+    this.startRearing();
+  }
+
+  /**
+   * Start the rearing animation (horse rears up on hind legs)
+   */
+  startRearing(): void {
+    if (this.isRearing) return; // Already rearing
+    
+    this.isRearing = true;
+    this.rearingStartTime = Date.now();
+    console.log('[Horse] Starting rearing animation');
+  }
+
+  /**
+   * Update the rearing pose based on animation progress (0 to 1)
+   */
+  private updateRearingPose(progress: number): void {
+    // Ease in-out for smooth animation
+    const easedProgress = progress < 0.5 
+      ? 2 * progress * progress 
+      : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+
+    // Rotate body backward (around x-axis) to rear up
+    const bodyRotationX = easedProgress * -0.6; // Rotate backward up to 0.6 radians (~34 degrees)
+    this.bodyGroup.rotation.x = bodyRotationX;
+
+    // Lift front legs and lower back legs
+    // Front legs (indices 0, 1) - lift up
+    const frontLegLift = easedProgress * 1.2; // Lift front legs
+    this.legs[0].rotation.x = frontLegLift;
+    this.legs[1].rotation.x = frontLegLift;
+    
+    // Back legs (indices 2, 3) - bend backward
+    const backLegBend = easedProgress * -0.3; // Bend back legs slightly
+    this.legs[2].rotation.x = backLegBend;
+    this.legs[3].rotation.x = backLegBend;
+
+    // Rotate neck and head upward
+    const neckRotation = easedProgress * 0.4; // Rotate neck upward
+    this.neck.rotation.z = -0.35 - neckRotation; // Start from -0.35, rotate more upward
+    
+    const headRotation = easedProgress * 0.3; // Rotate head upward
+    this.head.rotation.x = -0.1 - headRotation; // Start from -0.1, rotate more upward
+
+    // Animate tail upward during rearing
+    this.tail.rotation.x = Math.PI / 3 - easedProgress * 0.3;
+  }
+
+  /**
+   * Reset the horse to normal pose after rearing
+   */
+  private resetRearingPose(): void {
+    this.bodyGroup.rotation.x = 0;
+    this.neck.rotation.z = -0.35;
+    this.head.rotation.x = -0.1;
+    
+    // Reset legs
+    for (const leg of this.legs) {
+      leg.rotation.x = 0;
     }
+    
+    // Reset tail
+    this.tail.rotation.x = Math.PI / 3;
   }
 
   /**
