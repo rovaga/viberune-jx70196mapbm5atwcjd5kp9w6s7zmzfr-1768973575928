@@ -13,6 +13,7 @@ import { BarrelCactus } from './BarrelCactus';
 import { Horse } from './Horse';
 import { Cow } from './Cow';
 import { Chicken } from './Chicken';
+import { Stable } from './Stable';
 
 interface SpineData {
   mesh: THREE.Mesh;
@@ -28,6 +29,7 @@ export class RanchGame implements Game {
   private horses: Horse[] = [];
   private cows: Cow[] = [];
   private chickens: Chicken[] = [];
+  private stable: Stable | null = null;
   private livesUI: HTMLElement | null = null;
   private activeSpines: SpineData[] = [];
   private mountPromptUI: HTMLElement | null = null;
@@ -55,6 +57,9 @@ export class RanchGame implements Game {
 
     // Create barrel cacti (smaller cacti)
     this.createBarrelCacti();
+
+    // Create stable for cows
+    this.createStable();
 
     // Create animals
     this.createAnimals();
@@ -187,6 +192,14 @@ export class RanchGame implements Game {
       });
       this.barrelCacti.push(barrelCactus);
     }
+  }
+
+  private createStable(): void {
+    // Create stable positioned away from dangerous cacti
+    // Place it in a safe area where cows can gather
+    this.stable = new Stable(this.engine, {
+      position: new THREE.Vector3(-20, 0, -15),
+    });
   }
 
   private createAnimals(): void {
@@ -496,6 +509,10 @@ export class RanchGame implements Game {
     
     for (const chicken of this.chickens) {
       chicken.dispose();
+    }
+
+    if (this.stable) {
+      this.stable.dispose();
     }
 
     if (this.livesUI) {
