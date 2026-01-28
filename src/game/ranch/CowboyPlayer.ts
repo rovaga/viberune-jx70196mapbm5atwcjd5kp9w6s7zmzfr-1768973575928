@@ -27,7 +27,7 @@ export class CowboyPlayer {
   private mountedHorse: Horse | null = null;
 
   // Player settings
-  private readonly speed = 0.12;
+  private readonly speed = 0.36; // 3x original speed (0.12 * 3)
   private readonly jumpForce = 0.4;
   private readonly gravity = -0.015;
   private readonly groundY = 0.3; // Player height when on ground (feet at y=0)

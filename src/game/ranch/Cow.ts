@@ -178,7 +178,7 @@ export class Cow {
     }
 
     // Move in wander direction (slower than horses)
-    const speed = 0.01;
+    const speed = 0.02; // 2x original speed (0.01 * 2)
     this.position.x += Math.sin(this.wanderDirection) * speed;
     this.position.z += Math.cos(this.wanderDirection) * speed;
 
