@@ -18,6 +18,8 @@ export class Horse {
   private head: THREE.Mesh;
   private legs: THREE.Mesh[] = [];
   private tail: THREE.Mesh;
+  private saddle: THREE.Mesh;
+  private reins: THREE.Mesh[] = [];
   private position: THREE.Vector3;
   private velocity: THREE.Vector3;
   private wanderDirection: number = 0;
@@ -94,6 +96,63 @@ export class Horse {
     this.tail.rotation.x = Math.PI / 4;
     this.tail.castShadow = true;
     this.mesh.add(this.tail);
+
+    // Create saddle
+    const saddleGeometry = new THREE.BoxGeometry(0.5, 0.15, 0.4);
+    const saddleMaterial = new THREE.MeshStandardMaterial({
+      color: 0x8b4513, // Brown leather
+      roughness: 0.7,
+    });
+    this.saddle = new THREE.Mesh(saddleGeometry, saddleMaterial);
+    this.saddle.position.set(0, 0.9, 0);
+    this.saddle.rotation.x = -Math.PI / 12; // Slight angle to match horse's back
+    this.saddle.castShadow = true;
+    this.saddle.receiveShadow = true;
+    this.mesh.add(this.saddle);
+
+    // Add saddle straps
+    const strapGeometry = new THREE.BoxGeometry(0.05, 0.3, 0.05);
+    const strapMaterial = new THREE.MeshStandardMaterial({
+      color: 0x654321, // Darker brown
+      roughness: 0.7,
+    });
+    
+    // Left strap
+    const leftStrap = new THREE.Mesh(strapGeometry, strapMaterial);
+    leftStrap.position.set(-0.25, 0.75, 0);
+    leftStrap.castShadow = true;
+    this.mesh.add(leftStrap);
+    
+    // Right strap
+    const rightStrap = new THREE.Mesh(strapGeometry, strapMaterial);
+    rightStrap.position.set(0.25, 0.75, 0);
+    rightStrap.castShadow = true;
+    this.mesh.add(rightStrap);
+
+    // Create reins (leather straps from head to saddle)
+    const reinGeometry = new THREE.CylinderGeometry(0.015, 0.015, 0.6, 6);
+    const reinMaterial = new THREE.MeshStandardMaterial({
+      color: 0x654321, // Dark brown leather
+      roughness: 0.7,
+    });
+    
+    // Left rein
+    const leftRein = new THREE.Mesh(reinGeometry, reinMaterial);
+    leftRein.position.set(-0.15, 0.7, 0.25);
+    leftRein.rotation.z = Math.PI / 6;
+    leftRein.rotation.x = -Math.PI / 8;
+    leftRein.castShadow = true;
+    this.mesh.add(leftRein);
+    this.reins.push(leftRein);
+    
+    // Right rein
+    const rightRein = new THREE.Mesh(reinGeometry, reinMaterial);
+    rightRein.position.set(0.15, 0.7, 0.25);
+    rightRein.rotation.z = -Math.PI / 6;
+    rightRein.rotation.x = -Math.PI / 8;
+    rightRein.castShadow = true;
+    this.mesh.add(rightRein);
+    this.reins.push(rightRein);
 
     console.log(`[Horse] Created at`, config.position);
   }
@@ -247,6 +306,14 @@ export class Horse {
     
     this.tail.geometry.dispose();
     (this.tail.material as THREE.Material).dispose();
+    
+    this.saddle.geometry.dispose();
+    (this.saddle.material as THREE.Material).dispose();
+    
+    for (const rein of this.reins) {
+      rein.geometry.dispose();
+      (rein.material as THREE.Material).dispose();
+    }
     
     console.log('[Horse] Disposed');
   }

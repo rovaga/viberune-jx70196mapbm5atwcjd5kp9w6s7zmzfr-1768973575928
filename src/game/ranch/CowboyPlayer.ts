@@ -23,7 +23,7 @@ export class CowboyPlayer {
   private velocity: THREE.Vector3;
   private rotation: number = 0;
   private onGround: boolean = false;
-  private lives: number = 3;
+  private lives: number = 5;
   private mountedHorse: Horse | null = null;
 
   // Player settings

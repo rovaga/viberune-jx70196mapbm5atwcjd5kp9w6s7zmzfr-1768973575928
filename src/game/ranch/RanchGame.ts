@@ -13,6 +13,9 @@ import { BarrelCactus } from './BarrelCactus';
 import { Horse } from './Horse';
 import { Cow } from './Cow';
 import { Chicken } from './Chicken';
+import { CowStable } from './CowStable';
+import { HorseStable } from './HorseStable';
+import { ChickenCoop } from './ChickenCoop';
 
 interface SpineData {
   mesh: THREE.Mesh;
@@ -28,6 +31,9 @@ export class RanchGame implements Game {
   private horses: Horse[] = [];
   private cows: Cow[] = [];
   private chickens: Chicken[] = [];
+  private cowStable: CowStable | null = null;
+  private horseStable: HorseStable | null = null;
+  private chickenCoop: ChickenCoop | null = null;
   private livesUI: HTMLElement | null = null;
   private activeSpines: SpineData[] = [];
   private mountPromptUI: HTMLElement | null = null;
@@ -58,6 +64,9 @@ export class RanchGame implements Game {
 
     // Create animals
     this.createAnimals();
+
+    // Create buildings
+    this.createBuildings();
 
     // Setup UI for lives
     this.setupLivesUI();
@@ -242,6 +251,23 @@ export class RanchGame implements Game {
     }
   }
 
+  private createBuildings(): void {
+    // Create cow stable
+    this.cowStable = new CowStable(this.engine, {
+      position: new THREE.Vector3(-20, 0, 15),
+    });
+
+    // Create horse stable
+    this.horseStable = new HorseStable(this.engine, {
+      position: new THREE.Vector3(20, 0, 15),
+    });
+
+    // Create chicken coop
+    this.chickenCoop = new ChickenCoop(this.engine, {
+      position: new THREE.Vector3(0, 0, -20),
+    });
+  }
+
   private setupLivesUI(): void {
     // Create lives display
     this.livesUI = document.createElement('div');
@@ -261,11 +287,16 @@ export class RanchGame implements Game {
   private updateLivesUI(): void {
     if (this.livesUI) {
       const lives = this.player.getLives();
-      this.livesUI.textContent = `❤️ Vidas: ${lives}`;
+      // Show health bar with hearts
+      const hearts = '❤️'.repeat(Math.max(0, lives));
+      const emptyHearts = '🤍'.repeat(Math.max(0, 5 - lives));
+      this.livesUI.textContent = `Vidas: ${hearts}${emptyHearts} (${lives}/5)`;
       
       if (lives <= 0) {
         this.livesUI.textContent = '💀 ¡Game Over!';
         this.livesUI.style.color = '#ff0000';
+      } else {
+        this.livesUI.style.color = '#fff';
       }
     }
   }
@@ -338,11 +369,11 @@ export class RanchGame implements Game {
     }
 
     // Update barrel cacti
+    const playerPos = this.player.getPosition();
     for (const barrelCactus of this.barrelCacti) {
-      barrelCactus.update(deltaTime);
+      barrelCactus.update(deltaTime, playerPos);
 
       // Check collision with player
-      const playerPos = this.player.getPosition();
       const playerRadius = this.player.getRadius();
       if (barrelCactus.checkCollision(playerPos, playerRadius)) {
         // Player takes damage
@@ -360,6 +391,13 @@ export class RanchGame implements Game {
             fadeDuration: 3000, // 3 seconds
           });
         }
+      }
+
+      // Check for spine projectile collisions
+      if (barrelCactus.checkSpineCollisions(playerPos, playerRadius)) {
+        // Player takes damage from flying spine
+        this.player.takeDamage();
+        this.updateLivesUI();
       }
     }
 
@@ -436,6 +474,18 @@ export class RanchGame implements Game {
     
     for (const chicken of this.chickens) {
       chicken.dispose();
+    }
+
+    if (this.cowStable) {
+      this.cowStable.dispose();
+    }
+
+    if (this.horseStable) {
+      this.horseStable.dispose();
+    }
+
+    if (this.chickenCoop) {
+      this.chickenCoop.dispose();
     }
 
     if (this.livesUI) {
