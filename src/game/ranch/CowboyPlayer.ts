@@ -47,7 +47,7 @@ export class CowboyPlayer {
   private fallStartTime: number = 0;
   private fallStartPosition: THREE.Vector3 = new THREE.Vector3();
   private fallStartRotation: number = 0;
-  private readonly fallDuration: number = 0.7; // 0.7 seconds for fall (starts at 0.3s, total 1s)
+  private readonly fallDuration: number = 0.5; // 0.5 seconds for fall (starts at 0.3s, total 0.8s)
 
   constructor(engine: Engine) {
     this.engine = engine;
