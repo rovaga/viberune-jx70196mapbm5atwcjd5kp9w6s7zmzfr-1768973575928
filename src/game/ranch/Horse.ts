@@ -32,7 +32,7 @@ export class Horse {
   private mountedRotation: number = 0;
   private isRearing: boolean = false;
   private rearingStartTime: number = 0;
-  private readonly rearingDuration: number = 1.5; // 1.5 seconds
+  private readonly rearingDuration: number = 0.4; // 0.4 seconds (reduced for faster fall sequence)
 
   constructor(engine: Engine, config: HorseConfig) {
     this.engine = engine;

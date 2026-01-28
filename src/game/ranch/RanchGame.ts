@@ -312,8 +312,8 @@ export class RanchGame implements Game {
     // Handle pending dismount after rearing
     if (this.pendingDismountAfterRearing) {
       const elapsed = (Date.now() - this.pendingDismountAfterRearing.startTime) / 1000;
-      if (elapsed >= 1.5) {
-        // 1.5 seconds passed, dismount and trigger fall/bounce
+      if (elapsed >= 0.4) {
+        // 0.4 seconds passed (rearing duration), dismount and trigger fall/bounce
         const horse = this.pendingDismountAfterRearing.horse;
         this.player.dismountHorseWithFall();
         this.updateMountPromptUI(false, false);
@@ -349,7 +349,7 @@ export class RanchGame implements Game {
         if (isMounted && mountedHorse && !mountedHorse.getIsRearing()) {
           // Horse touched cactus - start rearing sequence
           mountedHorse.startRearing();
-          // Schedule dismount after 1.5 seconds (rearing duration)
+          // Schedule dismount after 0.4 seconds (rearing duration)
           this.pendingDismountAfterRearing = {
             horse: mountedHorse,
             startTime: Date.now()
@@ -399,7 +399,7 @@ export class RanchGame implements Game {
         if (isMounted && mountedHorse && !mountedHorse.getIsRearing()) {
           // Horse touched cactus - start rearing sequence
           mountedHorse.startRearing();
-          // Schedule dismount after 1.5 seconds (rearing duration)
+          // Schedule dismount after 0.4 seconds (rearing duration)
           this.pendingDismountAfterRearing = {
             horse: mountedHorse,
             startTime: Date.now()

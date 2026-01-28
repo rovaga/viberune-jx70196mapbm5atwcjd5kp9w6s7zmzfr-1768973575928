@@ -48,6 +48,7 @@ export class CowboyPlayer {
   private fallStartPosition: THREE.Vector3 = new THREE.Vector3();
   private fallVelocity: THREE.Vector3 = new THREE.Vector3();
   private hasBounced: boolean = false;
+  private readonly fallGravity = -0.035; // Stronger gravity during fall for faster animation
 
   constructor(engine: Engine) {
     this.engine = engine;
@@ -502,11 +503,11 @@ export class CowboyPlayer {
       
       this.position.copy(this.fallStartPosition);
       
-      // Initial fall velocity (downward and slightly forward)
+      // Initial fall velocity (downward and slightly forward) - slightly faster for quicker fall
       this.fallVelocity.set(
-        -Math.sin(horseRotation) * 0.3, // Slight forward momentum
+        -Math.sin(horseRotation) * 0.4, // Slight forward momentum (increased)
         0, // Start with no vertical velocity (will be affected by gravity)
-        -Math.cos(horseRotation) * 0.3
+        -Math.cos(horseRotation) * 0.4
       );
       
       this.isFalling = true;
@@ -522,8 +523,8 @@ export class CowboyPlayer {
    * Update fall and bounce animation
    */
   private updateFallAndBounce(deltaTime: number): void {
-    // Apply gravity
-    this.fallVelocity.y += this.gravity;
+    // Apply stronger gravity during fall for faster animation
+    this.fallVelocity.y += this.fallGravity;
     
     // Update position (deltaTime is already in seconds)
     this.position.x += this.fallVelocity.x * deltaTime;
@@ -533,11 +534,11 @@ export class CowboyPlayer {
     // Check ground collision
     if (this.position.y <= this.groundY) {
       if (!this.hasBounced) {
-        // First bounce
+        // First bounce (smaller bounce for faster completion)
         this.position.y = this.groundY;
-        this.fallVelocity.y = 0.25; // Bounce up
-        this.fallVelocity.x *= 0.5; // Reduce horizontal velocity
-        this.fallVelocity.z *= 0.5;
+        this.fallVelocity.y = 0.12; // Reduced bounce height for faster landing
+        this.fallVelocity.x *= 0.4; // Reduce horizontal velocity more
+        this.fallVelocity.z *= 0.4;
         this.hasBounced = true;
         console.log('[CowboyPlayer] Bounced!');
       } else {
@@ -551,11 +552,11 @@ export class CowboyPlayer {
       }
     }
     
-    // Animate body rotation during fall (tumbling)
+    // Animate body rotation during fall (tumbling) - faster rotation
     if (this.isFalling) {
       const fallProgress = (Date.now() - this.fallStartTime) / 1000;
-      this.mesh.rotation.x = Math.sin(fallProgress * 3) * 0.3;
-      this.mesh.rotation.z = Math.cos(fallProgress * 3) * 0.2;
+      this.mesh.rotation.x = Math.sin(fallProgress * 5) * 0.3; // Faster rotation
+      this.mesh.rotation.z = Math.cos(fallProgress * 5) * 0.2; // Faster rotation
     }
   }
 
