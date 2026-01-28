@@ -30,6 +30,9 @@ export class Horse {
   private wanderTimer: number = 0;
   private isMounted: boolean = false;
   private mountedRotation: number = 0;
+  private isRearing: boolean = false;
+  private rearingStartTime: number = 0;
+  private readonly rearingDuration: number = 1.5; // 1.5 seconds
 
   constructor(engine: Engine, config: HorseConfig) {
     this.engine = engine;
@@ -350,6 +353,22 @@ export class Horse {
   }
 
   update(deltaTime: number, moveDirection?: THREE.Vector3, cameraRotationY?: number): void {
+    // Handle rearing animation
+    if (this.isRearing) {
+      const currentTime = Date.now();
+      const elapsed = (currentTime - this.rearingStartTime) / 1000; // Convert to seconds
+      
+      if (elapsed >= this.rearingDuration) {
+        // Rearing finished
+        this.isRearing = false;
+        this.resetRearingPose();
+      } else {
+        // Animate rearing pose
+        this.updateRearingPose(elapsed / this.rearingDuration);
+        return; // Don't process movement while rearing
+      }
+    }
+
     if (this.isMounted && moveDirection) {
       // Controlled movement when mounted
       const speed = 0.75; // 5x faster when mounted (0.15 * 5)
@@ -396,22 +415,26 @@ export class Horse {
       this.mountedRotation = this.wanderDirection;
     }
 
-    // Update mesh position (keep y at 0.3 so feet touch ground)
-    this.mesh.position.set(this.position.x, 0.3, this.position.z);
+    // Update mesh position (keep y at 0.3 so feet touch ground, unless rearing)
+    if (!this.isRearing) {
+      this.mesh.position.set(this.position.x, 0.3, this.position.z);
+    }
     this.mesh.rotation.y = this.mountedRotation;
 
-    // Animate legs (walking) - faster when mounted and moving
-    const isMoving = this.isMounted ? (moveDirection && moveDirection.length() > 0) : true;
-    if (isMoving) {
-      const walkSpeed = this.isMounted ? 0.25 : 0.15;
-      for (let i = 0; i < this.legs.length; i++) {
-        const legOffset = Math.sin(Date.now() * walkSpeed + i * Math.PI / 2) * 0.2;
-        this.legs[i].rotation.x = legOffset;
-      }
-    } else {
-      // Reset legs when not moving
-      for (const leg of this.legs) {
-        leg.rotation.x = 0;
+    // Animate legs (walking) - faster when mounted and moving, but not when rearing
+    if (!this.isRearing) {
+      const isMoving = this.isMounted ? (moveDirection && moveDirection.length() > 0) : true;
+      if (isMoving) {
+        const walkSpeed = this.isMounted ? 0.25 : 0.15;
+        for (let i = 0; i < this.legs.length; i++) {
+          const legOffset = Math.sin(Date.now() * walkSpeed + i * Math.PI / 2) * 0.2;
+          this.legs[i].rotation.x = legOffset;
+        }
+      } else {
+        // Reset legs when not moving
+        for (const leg of this.legs) {
+          leg.rotation.x = 0;
+        }
       }
     }
 
@@ -461,6 +484,106 @@ export class Horse {
         this.head.rotation.z = originalRotation;
       }, 200);
     }
+  }
+
+  /**
+   * Start rearing animation (encabritarse - stand on hind legs)
+   */
+  startRearing(): void {
+    if (this.isRearing) return; // Already rearing
+    
+    this.isRearing = true;
+    this.rearingStartTime = Date.now();
+    console.log('[Horse] 🐴 ¡Encabritándose!');
+    
+    // Neigh when starting to rear
+    this.neigh();
+  }
+
+  /**
+   * Check if horse is currently rearing
+   */
+  getIsRearing(): boolean {
+    return this.isRearing;
+  }
+
+  /**
+   * Update the rearing pose animation
+   */
+  private updateRearingPose(progress: number): void {
+    // Progress goes from 0 to 1 over 1.5 seconds
+    // Ease in/out for smoother animation
+    const easedProgress = progress < 0.5 
+      ? 2 * progress * progress 
+      : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+    
+    // Rotate body backward (around x-axis, pivot at hind legs)
+    // Maximum rotation: ~45 degrees (0.785 radians)
+    const bodyRotation = easedProgress * 0.785;
+    this.bodyGroup.rotation.x = -bodyRotation;
+    
+    // Lift front legs up
+    if (this.legs.length >= 2) {
+      // Front left leg (index 0)
+      this.legs[0].rotation.x = -easedProgress * 1.2; // Lift up
+      this.legs[0].rotation.z = easedProgress * 0.3; // Slight outward
+      // Front right leg (index 1)
+      this.legs[1].rotation.x = -easedProgress * 1.2; // Lift up
+      this.legs[1].rotation.z = -easedProgress * 0.3; // Slight outward
+    }
+    
+    // Lift front hooves
+    if (this.hooves.length >= 2) {
+      this.hooves[0].rotation.x = -easedProgress * 1.0;
+      this.hooves[1].rotation.x = -easedProgress * 1.0;
+    }
+    
+    // Raise head up
+    if (this.head) {
+      this.head.rotation.x = -easedProgress * 0.3;
+      this.head.rotation.z = easedProgress * 0.4;
+    }
+    
+    // Raise neck
+    if (this.neck) {
+      this.neck.rotation.x = -easedProgress * 0.5;
+    }
+    
+    // Lift mesh slightly (pivot point moves up as front lifts)
+    const liftHeight = easedProgress * 0.4;
+    this.mesh.position.set(this.position.x, 0.3 + liftHeight, this.position.z);
+  }
+
+  /**
+   * Reset rearing pose back to normal
+   */
+  private resetRearingPose(): void {
+    this.bodyGroup.rotation.x = 0;
+    
+    // Reset legs
+    for (let i = 0; i < this.legs.length; i++) {
+      this.legs[i].rotation.x = 0;
+      this.legs[i].rotation.z = 0;
+    }
+    
+    // Reset hooves
+    for (const hoof of this.hooves) {
+      hoof.rotation.x = 0;
+    }
+    
+    // Reset head
+    if (this.head) {
+      this.head.rotation.x = -0.1; // Original slight downward angle
+      this.head.rotation.z = 0;
+    }
+    
+    // Reset neck
+    if (this.neck) {
+      this.neck.rotation.x = 0;
+    }
+    
+    // Reset mesh position
+    this.mesh.position.set(this.position.x, 0.3, this.position.z);
   }
 
   /**

@@ -33,6 +33,7 @@ export class RanchGame implements Game {
   private mountPromptUI: HTMLElement | null = null;
   private lastMountKeyState: boolean = false;
   private lastMobileJumpState: boolean = false;
+  private pendingDismountAfterRearing: { horse: Horse; startTime: number } | null = null;
 
   constructor(engine: Engine) {
     this.engine = engine;
@@ -308,6 +309,18 @@ export class RanchGame implements Game {
     // Handle mounting/dismounting
     this.handleMounting();
 
+    // Handle pending dismount after rearing
+    if (this.pendingDismountAfterRearing) {
+      const elapsed = (Date.now() - this.pendingDismountAfterRearing.startTime) / 1000;
+      if (elapsed >= 1.5) {
+        // 1.5 seconds passed, dismount and trigger fall/bounce
+        const horse = this.pendingDismountAfterRearing.horse;
+        this.player.dismountHorseWithFall();
+        this.updateMountPromptUI(false, false);
+        this.pendingDismountAfterRearing = null;
+      }
+    }
+
     // Update player
     this.player.update(deltaTime);
 
@@ -333,11 +346,14 @@ export class RanchGame implements Game {
       }
       
       if (choya.checkCollision(collisionPos, collisionRadius)) {
-        if (isMounted && mountedHorse) {
-          // Horse touched cactus - neigh and dismount
-          mountedHorse.neigh();
-          this.player.dismountHorse();
-          this.updateMountPromptUI(false, false);
+        if (isMounted && mountedHorse && !mountedHorse.getIsRearing()) {
+          // Horse touched cactus - start rearing sequence
+          mountedHorse.startRearing();
+          // Schedule dismount after 1.5 seconds (rearing duration)
+          this.pendingDismountAfterRearing = {
+            horse: mountedHorse,
+            startTime: Date.now()
+          };
         } else {
           // Player takes damage
           this.player.takeDamage();
@@ -380,11 +396,14 @@ export class RanchGame implements Game {
       }
       
       if (barrelCactus.checkCollision(collisionPos, collisionRadius)) {
-        if (isMounted && mountedHorse) {
-          // Horse touched cactus - neigh and dismount
-          mountedHorse.neigh();
-          this.player.dismountHorse();
-          this.updateMountPromptUI(false, false);
+        if (isMounted && mountedHorse && !mountedHorse.getIsRearing()) {
+          // Horse touched cactus - start rearing sequence
+          mountedHorse.startRearing();
+          // Schedule dismount after 1.5 seconds (rearing duration)
+          this.pendingDismountAfterRearing = {
+            horse: mountedHorse,
+            startTime: Date.now()
+          };
         } else {
           // Player takes damage
           this.player.takeDamage();

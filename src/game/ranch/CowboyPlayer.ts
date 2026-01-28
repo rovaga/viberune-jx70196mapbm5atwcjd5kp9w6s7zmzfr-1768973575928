@@ -42,6 +42,13 @@ export class CowboyPlayer {
   private damageCooldown: number = 0;
   private readonly damageCooldownTime = 1.0; // 1 second cooldown
 
+  // Fall and bounce state
+  private isFalling: boolean = false;
+  private fallStartTime: number = 0;
+  private fallStartPosition: THREE.Vector3 = new THREE.Vector3();
+  private fallVelocity: THREE.Vector3 = new THREE.Vector3();
+  private hasBounced: boolean = false;
+
   constructor(engine: Engine) {
     this.engine = engine;
     this.position = new THREE.Vector3(0, this.groundY, 0);
@@ -158,6 +165,14 @@ export class CowboyPlayer {
     // Update damage cooldown
     if (this.damageCooldown > 0) {
       this.damageCooldown -= deltaTime;
+    }
+
+    // Handle fall and bounce animation
+    if (this.isFalling) {
+      this.updateFallAndBounce(deltaTime);
+      this.updateMesh();
+      this.updateCamera();
+      return; // Skip normal movement during fall
     }
 
     if (this.mountedHorse) {
@@ -339,13 +354,22 @@ export class CowboyPlayer {
 
   private updateMesh(): void {
     this.mesh.position.copy(this.position);
-    this.mesh.rotation.y = this.rotation;
+    
+    // Don't override rotation.y during fall (it's handled in updateFallAndBounce)
+    if (!this.isFalling) {
+      this.mesh.rotation.y = this.rotation;
+    }
 
     // When mounted, player sits on horse (legs don't animate)
     if (this.mountedHorse) {
       // Keep legs in sitting position
       this.legs[0].rotation.x = 0.3;
       this.legs[1].rotation.x = 0.3;
+    } else if (this.isFalling) {
+      // During fall, legs flail
+      const fallProgress = (Date.now() - this.fallStartTime) / 1000;
+      this.legs[0].rotation.x = Math.sin(fallProgress * 5) * 0.5;
+      this.legs[1].rotation.x = Math.cos(fallProgress * 5) * 0.5;
     } else {
       // Animate legs when moving
       if (Math.abs(this.velocity.x) > 0.01 || Math.abs(this.velocity.z) > 0.01) {
@@ -357,6 +381,12 @@ export class CowboyPlayer {
         this.legs[0].rotation.x = 0;
         this.legs[1].rotation.x = 0;
       }
+    }
+    
+    // Reset rotation after fall ends
+    if (!this.isFalling && this.mesh.rotation.x !== 0) {
+      this.mesh.rotation.x = 0;
+      this.mesh.rotation.z = 0;
     }
   }
 
@@ -446,6 +476,86 @@ export class CowboyPlayer {
       );
       this.mountedHorse = null;
       console.log('[CowboyPlayer] Dismounted horse');
+    }
+  }
+
+  /**
+   * Dismount horse and trigger fall/bounce animation
+   */
+  dismountHorseWithFall(): void {
+    if (this.mountedHorse) {
+      const horsePos = this.mountedHorse.getPosition();
+      const horseRotation = this.mountedHorse.getMesh().rotation.y;
+      
+      // Dismount first
+      this.mountedHorse.dismount();
+      this.mountedHorse = null;
+      
+      // Start fall animation
+      // Position player behind horse, but higher up (falling from horse height)
+      const fallStartY = this.groundY + 1.2; // Height when on horse
+      this.fallStartPosition.set(
+        horsePos.x - Math.sin(horseRotation) * 1.5,
+        fallStartY,
+        horsePos.z - Math.cos(horseRotation) * 1.5
+      );
+      
+      this.position.copy(this.fallStartPosition);
+      
+      // Initial fall velocity (downward and slightly forward)
+      this.fallVelocity.set(
+        -Math.sin(horseRotation) * 0.3, // Slight forward momentum
+        0, // Start with no vertical velocity (will be affected by gravity)
+        -Math.cos(horseRotation) * 0.3
+      );
+      
+      this.isFalling = true;
+      this.fallStartTime = Date.now();
+      this.hasBounced = false;
+      this.onGround = false;
+      
+      console.log('[CowboyPlayer] Dismounted horse with fall');
+    }
+  }
+
+  /**
+   * Update fall and bounce animation
+   */
+  private updateFallAndBounce(deltaTime: number): void {
+    // Apply gravity
+    this.fallVelocity.y += this.gravity;
+    
+    // Update position (deltaTime is already in seconds)
+    this.position.x += this.fallVelocity.x * deltaTime;
+    this.position.y += this.fallVelocity.y * deltaTime;
+    this.position.z += this.fallVelocity.z * deltaTime;
+    
+    // Check ground collision
+    if (this.position.y <= this.groundY) {
+      if (!this.hasBounced) {
+        // First bounce
+        this.position.y = this.groundY;
+        this.fallVelocity.y = 0.25; // Bounce up
+        this.fallVelocity.x *= 0.5; // Reduce horizontal velocity
+        this.fallVelocity.z *= 0.5;
+        this.hasBounced = true;
+        console.log('[CowboyPlayer] Bounced!');
+      } else {
+        // Second landing - end fall animation
+        this.position.y = this.groundY;
+        this.velocity.set(0, 0, 0);
+        this.fallVelocity.set(0, 0, 0);
+        this.isFalling = false;
+        this.onGround = true;
+        console.log('[CowboyPlayer] Landed after fall');
+      }
+    }
+    
+    // Animate body rotation during fall (tumbling)
+    if (this.isFalling) {
+      const fallProgress = (Date.now() - this.fallStartTime) / 1000;
+      this.mesh.rotation.x = Math.sin(fallProgress * 3) * 0.3;
+      this.mesh.rotation.z = Math.cos(fallProgress * 3) * 0.2;
     }
   }
 
