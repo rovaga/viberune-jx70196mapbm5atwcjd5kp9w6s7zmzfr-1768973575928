@@ -14,6 +14,7 @@ interface HorseConfig {
 export class Horse {
   private engine: Engine;
   private mesh: THREE.Group;
+  private bodyGroup: THREE.Group;
   private body: THREE.Mesh;
   private head: THREE.Mesh;
   private neck: THREE.Mesh;
@@ -47,48 +48,95 @@ export class Horse {
       roughness: 0.8,
     });
 
-    // Create body (more realistic horse body shape)
-    const bodyGeometry = new THREE.SphereGeometry(0.45, 12, 12);
-    this.body = new THREE.Mesh(bodyGeometry, horseMaterial);
-    this.body.position.y = 0.65;
-    this.body.scale.set(1.1, 1.4, 1.3);
-    this.body.castShadow = true;
-    this.body.receiveShadow = true;
-    this.mesh.add(this.body);
+    // Create realistic horse body using multiple parts (not a circle!)
+    // Main torso group
+    this.bodyGroup = new THREE.Group();
+    
+    // Main torso (elongated, horse-like barrel shape)
+    // Use a capsule-like shape: cylinder with rounded ends
+    const torsoLength = 0.9;
+    const torsoWidth = 0.5;
+    const torsoHeight = 0.6;
+    
+    // Main barrel (middle section)
+    const torsoGeometry = new THREE.BoxGeometry(torsoWidth, torsoHeight, torsoLength, 8, 8, 12);
+    const torso = new THREE.Mesh(torsoGeometry, horseMaterial);
+    torso.position.set(0, 0.65, 0);
+    torso.castShadow = true;
+    torso.receiveShadow = true;
+    this.bodyGroup.add(torso);
+    
+    // Chest area (wider front section)
+    const chestGeometry = new THREE.BoxGeometry(torsoWidth * 1.1, torsoHeight * 0.95, torsoLength * 0.35, 8, 8, 6);
+    const chest = new THREE.Mesh(chestGeometry, horseMaterial);
+    chest.position.set(0, 0.63, torsoLength * 0.35);
+    chest.castShadow = true;
+    chest.receiveShadow = true;
+    this.bodyGroup.add(chest);
+    
+    // Back/hips area (wider rear section)
+    const hipsGeometry = new THREE.BoxGeometry(torsoWidth * 1.05, torsoHeight * 0.9, torsoLength * 0.4, 8, 8, 6);
+    const hips = new THREE.Mesh(hipsGeometry, horseMaterial);
+    hips.position.set(0, 0.62, -torsoLength * 0.35);
+    hips.castShadow = true;
+    hips.receiveShadow = true;
+    this.bodyGroup.add(hips);
+    
+    // Shoulder area (muscular front)
+    const shoulderGeometry = new THREE.BoxGeometry(torsoWidth * 1.15, torsoHeight * 0.85, torsoLength * 0.25, 6, 6, 4);
+    const shoulder = new THREE.Mesh(shoulderGeometry, horseMaterial);
+    shoulder.position.set(0, 0.68, torsoLength * 0.5);
+    shoulder.rotation.x = -0.1;
+    shoulder.castShadow = true;
+    shoulder.receiveShadow = true;
+    this.bodyGroup.add(shoulder);
+    
+    // Belly area (slightly rounded bottom)
+    const bellyGeometry = new THREE.BoxGeometry(torsoWidth * 0.9, torsoHeight * 0.4, torsoLength * 0.8, 6, 4, 8);
+    const belly = new THREE.Mesh(bellyGeometry, horseMaterial);
+    belly.position.set(0, 0.4, 0);
+    belly.castShadow = true;
+    belly.receiveShadow = true;
+    this.bodyGroup.add(belly);
+    
+    // Store the main torso mesh for reference
+    this.body = torso;
+    this.mesh.add(this.bodyGroup);
 
-    // Create neck (connects body to head)
-    const neckGeometry = new THREE.CylinderGeometry(0.15, 0.2, 0.5, 10);
+    // Create neck (connects body to head) - adjusted for new body shape
+    const neckGeometry = new THREE.CylinderGeometry(0.18, 0.22, 0.55, 10);
     const neckMaterial = new THREE.MeshStandardMaterial({
       color: 0x8b4513,
       roughness: 0.8,
     });
     this.neck = new THREE.Mesh(neckGeometry, neckMaterial);
-    this.neck.position.set(0, 0.85, 0.25);
-    this.neck.rotation.z = -0.3;
+    this.neck.position.set(0, 0.88, 0.4); // Adjusted to connect to chest area
+    this.neck.rotation.z = -0.35; // Slightly more angled for realism
     this.neck.castShadow = true;
     this.mesh.add(this.neck);
 
-    // Create head (more realistic horse head)
-    const headGeometry = new THREE.SphereGeometry(0.22, 12, 12);
+    // Create head (more realistic horse head - elongated, not circular)
+    // Use a box-based shape for more realistic proportions
+    const headGeometry = new THREE.BoxGeometry(0.25, 0.3, 0.4, 8, 8, 10);
     const headMaterial = new THREE.MeshStandardMaterial({
       color: 0x654321, // Darker brown for head
       roughness: 0.8,
     });
     this.head = new THREE.Mesh(headGeometry, headMaterial);
-    this.head.position.set(0, 1.05, 0.55);
-    this.head.scale.set(0.9, 1.1, 1.4);
+    this.head.position.set(0, 1.08, 0.6);
+    this.head.rotation.x = -0.1; // Slight downward angle
     this.head.castShadow = true;
     this.mesh.add(this.head);
 
-    // Create muzzle (nose)
-    const muzzleGeometry = new THREE.SphereGeometry(0.12, 8, 8);
+    // Create muzzle (nose) - more realistic elongated shape
+    const muzzleGeometry = new THREE.BoxGeometry(0.15, 0.18, 0.25, 6, 6, 8);
     const muzzleMaterial = new THREE.MeshStandardMaterial({
       color: 0x654321,
       roughness: 0.8,
     });
     const muzzle = new THREE.Mesh(muzzleGeometry, muzzleMaterial);
-    muzzle.position.set(0, 0.95, 0.7);
-    muzzle.scale.set(0.8, 0.9, 1.2);
+    muzzle.position.set(0, 1.0, 0.75);
+    muzzle.rotation.x = -0.15; // Angled downward
     muzzle.castShadow = true;
     this.mesh.add(muzzle);
 
@@ -114,21 +162,23 @@ export class Horse {
     this.mesh.add(rightEar);
 
     // Create legs (4 legs) with more realistic proportions
-    const legGeometry = new THREE.CylinderGeometry(0.09, 0.1, 0.65, 10);
+    // Front legs slightly thicker than back legs
+    const frontLegGeometry = new THREE.CylinderGeometry(0.1, 0.11, 0.65, 10);
+    const backLegGeometry = new THREE.CylinderGeometry(0.09, 0.1, 0.65, 10);
     const legMaterial = new THREE.MeshStandardMaterial({
       color: 0x654321,
       roughness: 0.8,
     });
 
     const legPositions = [
-      { x: -0.28, z: 0.25 }, // Front left
-      { x: 0.28, z: 0.25 },  // Front right
-      { x: -0.28, z: -0.25 }, // Back left
-      { x: 0.28, z: -0.25 },  // Back right
+      { x: -0.3, z: 0.3, geometry: frontLegGeometry }, // Front left
+      { x: 0.3, z: 0.3, geometry: frontLegGeometry },  // Front right
+      { x: -0.28, z: -0.3, geometry: backLegGeometry }, // Back left
+      { x: 0.28, z: -0.3, geometry: backLegGeometry },  // Back right
     ];
 
     for (const pos of legPositions) {
-      const leg = new THREE.Mesh(legGeometry, legMaterial);
+      const leg = new THREE.Mesh(pos.geometry, legMaterial);
       leg.position.set(pos.x, 0.325, pos.z);
       leg.castShadow = true;
       this.mesh.add(leg);
@@ -156,7 +206,7 @@ export class Horse {
       roughness: 0.8,
     });
     const tailBase = new THREE.Mesh(tailBaseGeometry, tailMaterial);
-    tailBase.position.set(0, 0.55, -0.45);
+    tailBase.position.set(0, 0.55, -0.5); // Adjusted for new body shape
     tailBase.rotation.x = Math.PI / 3;
     tailBase.castShadow = true;
     this.tail.add(tailBase);
@@ -207,8 +257,8 @@ export class Horse {
     // Create saddle (silla de montar)
     this.saddle = new THREE.Group();
     
-    // Saddle base (seat)
-    const saddleBaseGeometry = new THREE.BoxGeometry(0.5, 0.15, 0.4);
+    // Saddle base (seat) - adjusted for new body shape
+    const saddleBaseGeometry = new THREE.BoxGeometry(0.5, 0.15, 0.5);
     const saddleBaseMaterial = new THREE.MeshStandardMaterial({
       color: 0x3d2817, // Dark brown leather
       roughness: 0.7,
@@ -456,9 +506,15 @@ export class Horse {
   dispose(): void {
     this.engine.scene.remove(this.mesh);
     
-    // Dispose body
-    this.body.geometry.dispose();
-    (this.body.material as THREE.Material).dispose();
+    // Dispose body group (all body parts)
+    this.bodyGroup.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.geometry.dispose();
+        if (child.material instanceof THREE.Material) {
+          child.material.dispose();
+        }
+      }
+    });
     
     // Dispose head
     this.head.geometry.dispose();
