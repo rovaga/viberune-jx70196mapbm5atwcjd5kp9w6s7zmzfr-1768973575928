@@ -334,10 +334,13 @@ export class RanchGame implements Game {
       
       if (choya.checkCollision(collisionPos, collisionRadius)) {
         if (isMounted && mountedHorse) {
-          // Horse touched cactus - neigh and dismount
-          mountedHorse.neigh();
-          this.player.dismountHorse();
-          this.updateMountPromptUI(false, false);
+          // Horse touched cactus - rear up, neigh, and throw player off
+          mountedHorse.rearUp();
+          // Wait a moment before dismounting to let the rearing animation start
+          setTimeout(() => {
+            this.player.dismountHorse(true); // true = wasThrown
+            this.updateMountPromptUI(false, false);
+          }, 50); // Small delay to let rearing start
         } else {
           // Player takes damage
           this.player.takeDamage();
@@ -381,10 +384,13 @@ export class RanchGame implements Game {
       
       if (barrelCactus.checkCollision(collisionPos, collisionRadius)) {
         if (isMounted && mountedHorse) {
-          // Horse touched cactus - neigh and dismount
-          mountedHorse.neigh();
-          this.player.dismountHorse();
-          this.updateMountPromptUI(false, false);
+          // Horse touched cactus - rear up, neigh, and throw player off
+          mountedHorse.rearUp();
+          // Wait a moment before dismounting to let the rearing animation start
+          setTimeout(() => {
+            this.player.dismountHorse(true); // true = wasThrown
+            this.updateMountPromptUI(false, false);
+          }, 50); // Small delay to let rearing start
         } else {
           // Player takes damage
           this.player.takeDamage();

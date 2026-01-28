@@ -41,6 +41,13 @@ export class CowboyPlayer {
   // Damage cooldown to prevent multiple hits in quick succession
   private damageCooldown: number = 0;
   private readonly damageCooldownTime = 1.0; // 1 second cooldown
+  
+  // Fall and bounce state
+  private isFalling: boolean = false;
+  private fallVelocity: number = 0;
+  private bounceHeight: number = 0;
+  private readonly fallSpeed: number = 0.5; // Initial fall speed
+  private readonly bounceForce: number = 0.15; // Bounce height after hitting ground
 
   constructor(engine: Engine) {
     this.engine = engine;
@@ -322,9 +329,41 @@ export class CowboyPlayer {
   }
 
   private applyPhysics(): void {
-    // Apply gravity
-    this.velocity.y += this.gravity;
-    this.position.y += this.velocity.y;
+    // Handle fall and bounce animation
+    if (this.isFalling) {
+      // Apply gravity during fall
+      this.fallVelocity += this.gravity * 2; // Faster fall
+      this.position.y += this.fallVelocity;
+      
+      // Check if hit ground
+      if (this.position.y <= this.groundY) {
+        this.position.y = this.groundY;
+        
+        // Bounce effect
+        if (this.bounceHeight <= 0) {
+          // First bounce
+          this.fallVelocity = this.bounceForce;
+          this.bounceHeight = this.bounceForce;
+        } else {
+          // After bounce, settle on ground
+          this.fallVelocity = 0;
+          this.isFalling = false;
+          this.bounceHeight = 0;
+          this.onGround = true;
+        }
+      } else {
+        // Still falling or bouncing
+        if (this.fallVelocity < 0 && this.bounceHeight > 0) {
+          // Coming down from bounce
+          this.bounceHeight = 0;
+        }
+      }
+    } else {
+      // Normal physics
+      // Apply gravity
+      this.velocity.y += this.gravity;
+      this.position.y += this.velocity.y;
+    }
   }
 
   private checkGroundCollision(): void {
@@ -433,19 +472,35 @@ export class CowboyPlayer {
   /**
    * Dismount the current horse
    */
-  dismountHorse(): void {
+  dismountHorse(wasThrown: boolean = false): void {
     if (this.mountedHorse) {
       this.mountedHorse.dismount();
       // Position player slightly behind the horse when dismounting
       const horsePos = this.mountedHorse.getPosition();
       const horseRotation = this.mountedHorse.getMesh().rotation.y;
-      this.position.set(
-        horsePos.x - Math.sin(horseRotation) * 1.5,
-        this.groundY,
-        horsePos.z - Math.cos(horseRotation) * 1.5
-      );
+      
+      if (wasThrown) {
+        // When thrown off, start falling animation
+        this.position.set(
+          horsePos.x - Math.sin(horseRotation) * 1.5,
+          this.groundY + 1.0, // Start falling from horse height
+          horsePos.z - Math.cos(horseRotation) * 1.5
+        );
+        this.isFalling = true;
+        this.fallVelocity = 0; // Start with no velocity, gravity will pull down
+        this.bounceHeight = 0;
+        this.onGround = false;
+      } else {
+        // Normal dismount
+        this.position.set(
+          horsePos.x - Math.sin(horseRotation) * 1.5,
+          this.groundY,
+          horsePos.z - Math.cos(horseRotation) * 1.5
+        );
+      }
+      
       this.mountedHorse = null;
-      console.log('[CowboyPlayer] Dismounted horse');
+      console.log('[CowboyPlayer] Dismounted horse' + (wasThrown ? ' (thrown off)' : ''));
     }
   }
 
